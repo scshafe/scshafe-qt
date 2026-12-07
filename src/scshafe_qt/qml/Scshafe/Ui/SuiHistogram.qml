@@ -12,8 +12,10 @@
 // (aligned to multiples of it unless `from` is set; without `to`, as many as
 // it takes to hold the largest value), over `from`..`to` (default: the
 // values' range; a value equal to `to` goes in the last bin).
-// `density: true` shows each bin's share of the values instead of its count.
-// `bins` is the result: [{ x0, x1, count, share }]. `tone` colours the bars
+// `density: true` shows each bin's share of the values instead of its count
+// (the share of the binned values: values outside `from`..`to` are left out and
+// counted in `outsideCount`). At most 1,000 bins: a `binWidth` that would make
+// more is widened. `bins` is the result: [{ x0, x1, count, share }]. `tone` colours the bars
 // (default bucket 1). Everything else is SuiChart's: axes, markers, the
 // readout (the bin under the pointer or the keyboard), accessibility (a Chart
 // named by `label`, described by a summary of the distribution).
@@ -31,6 +33,8 @@ SuiChart {
     property var tone: 1
     readonly property var bins: _bin()
     readonly property int valueCount: _finiteValues.length
+    readonly property int outsideCount: valueCount - bins.reduce((sum, b) => sum + b.count, 0)
+    readonly property int _maxBins: 1000  // a guard against a tiny binWidth, not a size
 
     readonly property var _finiteValues: {
         const out = []
@@ -69,14 +73,21 @@ SuiChart {
         }
         if (hi <= lo)
             hi = lo + width
-        const k = Math.max(1, Math.ceil((hi - lo) / width - 1e-9))
+        let k = Math.max(1, Math.ceil((hi - lo) / width - 1e-9))
+        if (k > _maxBins) {
+            k = _maxBins
+            width = (hi - lo) / k
+        }
         const counts = new Array(k).fill(0)
+        let binned = 0
         for (const x of v) {
             if (x < lo || x > hi)
                 continue
             counts[Math.min(k - 1, Math.floor((x - lo) / width))]++
+            binned++
         }
-        return counts.map((c, i) => ({ x0: lo + i * width, x1: lo + (i + 1) * width, count: c, share: c / v.length }))
+        return counts.map((c, i) => ({ x0: lo + i * width, x1: lo + (i + 1) * width, count: c,
+                                       share: binned > 0 ? c / binned : 0 }))
     }
 
     yLabel: density ? "Share" : "Count"
@@ -98,8 +109,9 @@ SuiChart {
         for (let i = 1; i < bins.length; ++i)
             if (bins[i].count > bins[top].count) top = i
         const b = bins[top]
-        return valueCount + " values in " + bins.length + " bins from " + formatX(bins[0].x0, 1) + " to "
-               + formatX(bins[bins.length - 1].x1, 1) + "; the most, " + b.count + ", from " + formatX(b.x0, 1)
-               + " to " + formatX(b.x1, 1) + (xLabel !== "" ? "; x: " + xLabel : "")
+        return (valueCount - outsideCount) + " values in " + bins.length + " bins from " + formatX(bins[0].x0, 1)
+               + " to " + formatX(bins[bins.length - 1].x1, 1) + "; the most, " + b.count + ", from "
+               + formatX(b.x0, 1) + " to " + formatX(b.x1, 1)
+               + (outsideCount > 0 ? "; " + outsideCount + " outside" : "") + (xLabel !== "" ? "; x: " + xLabel : "")
     }
 }

@@ -468,3 +468,16 @@ def test_accessible_actions_step_like_the_keys(engine, qtbot):
     assert emitted(seeks) == [[52800], [43200]]
     assert emitted(trims) == [[28800, 72000]]
     window.close()
+
+
+def test_new_bins_keep_a_drag(engine, qtbot):
+    """A finer drawing or a live update of the same take keeps the handle the user holds."""
+    window, wave = wave_scene(engine, qtbot, "trimStart: 24000; trimEnd: 72000")
+    trims = spy(wave, "trimChanged(int,int)")
+    QTest.mousePress(window, LEFT, NONE, at(wave, 24000))
+    QTest.mouseMove(window, at(wave, 36000))
+    wave.setProperty("bins", [-0.4, 0.4, -0.2, 0.6, -0.1, 0.1])
+    assert wave.property("shownStart") == pytest.approx(36000, abs=200)
+    QTest.mouseRelease(window, LEFT, NONE, at(wave, 36000))
+    assert trims.count() == 1 and emitted(trims)[0][0] == pytest.approx(36000, abs=200)
+    window.close()

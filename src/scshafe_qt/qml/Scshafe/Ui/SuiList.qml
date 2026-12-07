@@ -44,7 +44,7 @@ ListView {
     function selectFirst() { selectIndex(0) }
     function selectLast() { selectIndex(count - 1) }
     function activateCurrent() {
-        if (currentIndex >= 0 && currentIndex < count)
+        if (currentIndex >= 0 && currentIndex < count && !(currentItem && currentItem.enabled === false))
             activated(currentIndex)
     }
 

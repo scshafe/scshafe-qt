@@ -27,7 +27,7 @@ SuiDialog {
     readonly property var groups: {
         const order = []
         const byName = {}
-        const list = Array.isArray(shortcuts) ? shortcuts : []
+        const list = shortcuts ? Array.from(shortcuts) : []  // a JS array or a Python list
         for (const s of list) {
             const g = s.group !== undefined ? String(s.group) : ""
             if (!(g in byName)) {

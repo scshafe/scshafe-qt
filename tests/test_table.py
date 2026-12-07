@@ -404,3 +404,32 @@ def test_empty_table_shows_the_placeholder(engine, qtbot):
     table.setProperty("rows", make_rows(3))
     assert not placeholder.isVisible()
     window.close()
+
+
+# ---- edge cases (0.10.1) --------------------------------------------------------------------
+
+
+def test_new_rows_keep_the_scroll_position(engine, qtbot):
+    window, table = table_scene(engine, qtbot, make_rows(2000))
+    lst = body(window)
+    lst.setProperty("contentY", 20000)
+    table.setProperty("rows", make_rows(1500))  # a filter: fewer rows
+    assert lst.property("contentY") == pytest.approx(20000)
+    table.setProperty("rows", make_rows(100))  # fewer than the scroll position: the end
+    assert lst.property("contentY") == pytest.approx(100 * ROW_H - lst.height(), abs=1)
+    window.close()
+
+
+def test_rows_without_a_key_do_not_take_another_rows_selection(engine, qtbot):
+    a, b, c, x, y = make_rows(5)
+    for row in (a, b, x, y):
+        del row["id"]  # rows without a key
+    window, table = table_scene(engine, qtbot, [a, b, c], 'selectionMode: "multiple"; rowKey: "id"')
+    click_row(window, table, 0)
+    assert [int(i) for i in plain(table.property("selectedRows"))] == [0]
+    table.setProperty("rows", [x, c, b])
+    assert plain(table.property("selectedRows")) == []  # it went: it had no key to follow
+    click_row(window, table, 1)  # c, keyed: followed to its new place
+    table.setProperty("rows", [c, dict(c, name="c again"), y])
+    assert [int(i) for i in plain(table.property("selectedRows"))] == [0]  # the first of a repeated key
+    window.close()

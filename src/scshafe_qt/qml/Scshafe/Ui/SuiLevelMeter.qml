@@ -9,7 +9,8 @@
 //     }
 //
 // `level` is in the meter's unit, `from`..`to` (default -60..0 dB; pass a
-// linear 0..1 with `from: 0; to: 1; unit: ""`); -Infinity reads as silence.
+// linear 0..1 with `from: 0; to: 1; unit: ""` and zone levels in that range,
+// e.g. `warnLevel: 0.5; dangerLevel: 0.9`); -Infinity and NaN read as silence.
 // The bar reveals three zones: ok (green) below `warnLevel`, warn (yellow)
 // up to `dangerLevel`, danger (red) above. The meter draws each level as it
 // comes (no smoothing: ballistics are the app's), so nothing in it animates
@@ -93,7 +94,7 @@ T.ProgressBar {
     }
     function _finite(v) { return isFinite(v) ? v : (v > 0 ? to : from) }
     function _format(v) {
-        const n = isFinite(v) ? Number(v).toFixed(decimals) : (v < 0 ? "-∞" : "∞")
+        const n = isFinite(v) ? Number(v).toFixed(decimals) : (v > 0 ? "∞" : "-∞")  // NaN: silence, as the bar
         return unit !== "" ? n + " " + unit : n
     }
 

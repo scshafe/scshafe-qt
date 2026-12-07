@@ -312,3 +312,74 @@ def test_histogram_density_counts_axis_and_description(engine, qtbot):
     js(chart, "_inspect(3.5)")
     assert chart.property("readoutText") == "Pitch 3.0–4.0: 3"
     window.close()
+
+
+# ---- edge cases (0.10.1) --------------------------------------------------------------------
+
+
+def test_a_million_points_keep_the_summary(engine, qtbot):
+    """Math.min.apply threw a RangeError on long series; the summary is a loop now."""
+    window, chart = chart_scene(engine, qtbot, 'series: [{ name: "F0", y: Array.from({ length: 1000000 }, (_, i) => i % 1000) }]')
+    iface = QAccessible.queryAccessibleInterface(chart)
+    assert iface.text(QAccessible.Text.Description) == "F0: line, 1000000 points, 0 to 999"
+    window.close()
+
+
+@pytest.mark.parametrize(("limits", "lo", "hi"), [
+    ("yMin: 10", 10, None),       # above the data: the data's span above it
+    ("yMax: -5", None, -5),       # below the data
+    ("yMin: 8; yMax: 4", 4, 8),   # crossed: swapped
+])
+def test_limits_beyond_the_data_keep_a_valid_axis(engine, qtbot, limits, lo, hi):
+    window, chart = chart_scene(engine, qtbot, f'{limits}; series: [{{ y: [1, 2, 3] }}]')
+    axis = js(chart, "_yAxis")
+    assert all(math.isfinite(axis[k]) for k in ("min", "max", "step")) and len(axis["ticks"]) >= 2
+    assert axis["max"] > axis["min"]
+    if lo is not None:
+        assert axis["min"] <= lo + 1e-9 and axis["max"] > lo
+    if hi is not None:
+        assert axis["max"] >= hi - 1e-9 and axis["min"] < hi
+    window.close()
+
+
+def test_a_gap_in_one_band_edge_breaks_both(engine, qtbot):
+    window, chart = chart_scene(
+        engine, qtbot,
+        'series: [{ kind: "band", x: [0, 1, 2, 3, 4], lower: [1, 1, 1, 1, 1], upper: [3, 3, NaN, 3, 3] }]',
+    )
+    data = js(chart, "_data")[0]
+    assert math.isnan(data["lower"][2]) and math.isnan(data["upper"][2])
+    polygons = plain(items(window.contentItem(), "series0")[0].property("fill"))
+    assert len(polygons) == 2 and [len(p) for p in polygons] == [4, 4]  # two closed pieces, two columns each side
+    window.close()
+
+
+def test_keyboard_readout_reads_a_scatter_series(engine, qtbot):
+    window, chart = chart_scene(
+        engine, qtbot, 'xLabel: "t"; series: [{ kind: "scatter", name: "Onsets", x: [3, 1, 2], y: [30, 10, 20] }]')
+    chart.forceActiveFocus(Qt.FocusReason.TabFocusReason)
+    QTest.keyClick(window, Qt.Key.Key_Right)
+    assert chart.property("inspectedX") == 1
+    assert chart.property("readoutText") == "t: 1.000, Onsets 10.0"
+    QTest.keyClick(window, Qt.Key.Key_End)
+    assert chart.property("readoutText") == "t: 3.000, Onsets 30.0"
+    chart.setProperty("series", [{"kind": "scatter", "name": "Onsets", "x": [5], "y": [7]}])  # fewer points
+    assert js(chart, "_scatterHit") == -1
+    window.close()
+
+
+def test_histogram_shares_are_of_the_binned_values(engine, qtbot):
+    window, chart = histogram(engine, qtbot, "values: [0, 1, 1, 2, 3, 3, 3, 4]; from: 1; to: 3; binCount: 2; density: true")
+    bins = plain(chart.property("bins"))
+    assert sum(b["share"] for b in bins) == pytest.approx(1)
+    assert chart.property("outsideCount") == 2
+    description = QAccessible.queryAccessibleInterface(chart).text(QAccessible.Text.Description)
+    assert description.startswith("6 values in 2 bins") and "; 2 outside" in description
+    window.close()
+
+
+def test_histogram_bins_are_capped(engine, qtbot):
+    window, chart = histogram(engine, qtbot, "values: [0, 1000000]; binWidth: 0.001")
+    bins = plain(chart.property("bins"))
+    assert len(bins) == 1000 and sum(counts(chart)) == 2
+    window.close()

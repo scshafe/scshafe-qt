@@ -295,3 +295,13 @@ def test_clear_button_is_not_a_tab_stop(engine, qtbot):
     QTest.keyClick(window, Qt.Key.Key_Tab)
     assert find(window, "button").hasActiveFocus()
     window.close()
+
+
+def test_the_overlay_takes_a_python_list(engine, qtbot):
+    window, overlay = overlay_scene(engine, qtbot)
+    overlay.setProperty("shortcuts", [{"group": "Takes", "keys": ["r"], "description": "Record"},
+                                      {"group": "Takes", "keys": ["Space"], "description": "Play"}])
+    groups = overlay.property("groups")
+    groups = groups.toVariant() if hasattr(groups, "toVariant") else groups
+    assert [g["name"] for g in groups] == ["Takes"] and len(groups[0]["items"]) == 2
+    window.close()

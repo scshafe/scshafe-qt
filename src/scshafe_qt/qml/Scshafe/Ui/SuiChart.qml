@@ -79,6 +79,15 @@ T.Control {
             out[i] = _num(values[i])
         return out
     }
+    // A band's edges, { lower, upper }: a gap wherever either has one, so they break together.
+    function _bandEdges(s, n) {
+        const lower = _column(s.lower, n), upper = _column(s.upper, n)
+        for (let i = 0; i < n; ++i) {
+            if (!isFinite(lower[i]) || !isFinite(upper[i]))
+                lower[i] = upper[i] = NaN
+        }
+        return { lower: lower, upper: upper }
+    }
     // Series with numeric columns, a kind, a name and a colour.
     readonly property var _data: {
         const out = []
@@ -97,6 +106,7 @@ T.Control {
                 n = s.y ? s.y.length : 0
             const x = s.x ? _column(s.x, n) : Array.from({ length: n }, (_, k) => k)
             const tone = s.tone !== undefined ? s.tone : (i % SuiTheme.bucketCount) + 1
+            const band = kind === "band" ? _bandEdges(s, n) : { lower: [], upper: [] }
             out.push({
                 kind: kind,
                 name: s.name !== undefined ? String(s.name) : "",
@@ -105,8 +115,8 @@ T.Control {
                 n: n,
                 x: kind === "bars" ? [] : x,
                 y: s.y ? _column(s.y, n) : [],
-                lower: kind === "band" ? _column(s.lower, n) : [],
-                upper: kind === "band" ? _column(s.upper, n) : [],
+                lower: band.lower,
+                upper: band.upper,
                 x0: kind === "bars" ? _column(s.x0 || [], n) : [],
                 x1: kind === "bars" ? _column(s.x1 || [], n) : [],
                 baseline: s.baseline !== undefined ? Number(s.baseline) : 0,
@@ -160,6 +170,8 @@ T.Control {
             lo -= pad
             hi += pad
         }
+        if (!(hi > lo))  // crossed (callers order them; kept for safety)
+            hi = lo + 1
         const raw = (hi - lo) / Math.max(1, count)
         const magnitude = Math.pow(10, Math.floor(Math.log10(raw)))
         let step = magnitude
@@ -178,10 +190,24 @@ T.Control {
         const decimals = Math.max(0, Math.min(6, -Math.floor(Math.log10(step) + 1e-9) + (String(step / magnitude).indexOf(".") >= 0 ? 1 : 0)))
         return { min: min, max: max, step: step, ticks: ticks, decimals: decimals }
     }
-    readonly property var _yAxis: _axis(isNaN(yMin) ? _extent.y0 : yMin, isNaN(yMax) ? _extent.y1 : yMax,
+    // An axis' range: the limits that are set, the data's extent for the others. A single
+    // limit beyond the data keeps the data's span on its far side (an empty plot, not a broken
+    // axis); crossed limits are swapped.
+    function _range(min, max, lo, hi) {
+        const a = isNaN(min) ? lo : min, b = isNaN(max) ? hi : max
+        if (!(a > b))
+            return [a, b]
+        if (!isNaN(min) && !isNaN(max))
+            return [b, a]
+        const span = isFinite(hi - lo) && hi > lo ? hi - lo : Math.max(1, Math.abs(isNaN(min) ? b : a) / 2)
+        return isNaN(max) ? [a, a + span] : [b - span, b]
+    }
+    readonly property var _yRange: _range(yMin, yMax, _extent.y0, _extent.y1)
+    readonly property var _xRange: _range(xMin, xMax, _extent.x0, _extent.x1)
+    readonly property var _yAxis: _axis(_yRange[0], _yRange[1],
                                         yNice && (isNaN(yMin) || isNaN(yMax)), Math.max(2, Math.floor(_plotHeight / 40)),
                                         yIntegers)
-    readonly property var _xAxis: _axis(isNaN(xMin) ? _extent.x0 : xMin, isNaN(xMax) ? _extent.x1 : xMax,
+    readonly property var _xAxis: _axis(_xRange[0], _xRange[1],
                                         xNice && (isNaN(xMin) || isNaN(xMax)), Math.max(2, Math.floor(_plotWidth / 90)))
     // Tick labels; `extra` digits for readouts, which fall between ticks.
     function formatX(v, extra) {
@@ -263,8 +289,12 @@ T.Control {
 
     // ---- Readout --------------------------------------------------------------
     property real _inspectX: NaN
-    property int _scatterHit: -1      // series index of a scatter point under the pointer
+    property int _scatterHit: -1      // series index of a scatter point under the pointer (or the keys')
     property int _scatterPoint: -1
+    on_DataChanged: {  // new series: a remembered point may not exist any more
+        _scatterHit = -1
+        _scatterPoint = -1
+    }
     // The x positions the keyboard steps through: the first series' x (or bin centres).
     readonly property var _steps: {
         const s = _data.find(d => d.n > 0)
@@ -307,7 +337,7 @@ T.Control {
                 value = formatX(s.x0[i], 1) + "–" + formatX(s.x1[i], 1) + ": " + formatY(s.y[i])
             } else if (s.kind === "scatter") {
                 const i = k === _scatterHit ? _scatterPoint : -1
-                if (i < 0)
+                if (i < 0 || i >= s.n || !isFinite(s.y[i]))
                     continue
                 value = formatY(s.y[i], 1)
                 px = sx(s.x[i])
@@ -351,7 +381,10 @@ T.Control {
                 if (Math.abs(steps[k] - _inspectX) < Math.abs(steps[at] - _inspectX)) at = k
             i = Math.max(0, Math.min(steps.length - 1, at + delta))
         }
-        _scatterHit = -1
+        // The keys step through the first series' x values: a scatter series reads its point there.
+        const first = _data.findIndex(d => d.n > 0)
+        _scatterHit = first >= 0 && _data[first].kind === "scatter" ? first : -1
+        _scatterPoint = _scatterHit >= 0 ? _nearest(_data[first], steps[i]) : -1
         _inspect(steps[i])
         _announce(_readout.text)
     }
@@ -378,13 +411,18 @@ T.Control {
         if (!hasData)
             return "No data"
         const parts = _data.filter(s => s.n > 0).map(s => {
-            const values = s.kind === "band" ? s.lower.concat(s.upper) : s.y
-            const finite = values.filter(v => isFinite(v))
-            const lo = finite.length ? Math.min.apply(null, finite) : NaN
-            const hi = finite.length ? Math.max.apply(null, finite) : NaN
+            let lo = Infinity, hi = -Infinity  // a loop: Math.min.apply fails on very long series
+            for (const column of s.kind === "band" ? [s.lower, s.upper] : [s.y]) {
+                for (const v of column) {
+                    if (!isFinite(v))
+                        continue
+                    if (v < lo) lo = v
+                    if (v > hi) hi = v
+                }
+            }
             const what = s.kind === "bars" ? s.n + " bars" : s.n + (s.n === 1 ? " point" : " points")
             return (s.name !== "" ? s.name + ": " : "") + s.kind + ", " + what
-                   + (finite.length ? ", " + formatY(lo) + " to " + formatY(hi) : "")
+                   + (lo <= hi ? ", " + formatY(lo) + " to " + formatY(hi) : "")
         })
         return parts.join("; ") + (xLabel !== "" ? "; x: " + xLabel : "") + (yLabel !== "" ? "; y: " + yLabel : "")
     }

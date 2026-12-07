@@ -37,6 +37,29 @@ decided on the 2026-11 review, #19). Every change is covered in `tests/test_stat
   not must now (`onPinMoved: (level) => pinnedLevel = level` restores 0.10.0's behaviour).
 - Gallery: the inspector toggle answers the shell; the gate meter writes its pin back.
 
+Data components: edge cases from the 2026-11 review, each with a test.
+
+- **`SuiChart`**: the accessible summary no longer throws on a very long series
+  (`Math.min.apply` failed at about a million points, leaving a stale description). A
+  single limit beyond the data (`yMin: 10` over data 1..3) keeps a valid axis (it was NaN
+  and the plot blank); crossed limits swap. A gap in one edge of a band breaks both edges
+  (the polygon was wrong). The keyboard readout reads a scatter series' point at each x
+  (it showed only x), and a new `series` forgets the remembered point.
+- **`SuiTable`**: new `rows` keep the scroll position (a different row count jumped to the
+  top). With `rowKey`, a row without the key loses its selection instead of passing it to
+  another keyless row, and a repeated key follows the first row that has it.
+- **`SuiHistogram`**: shares are of the binned values (values outside `from`..`to`
+  counted towards the total, so shares summed to less than 1); new `outsideCount`, also
+  in the description. At most 1,000 bins: a tiny `binWidth` is widened.
+- **`SuiWaveform`**: new `bins` alone (a finer drawing, a live update) keep a drag; a new
+  `frameCount` still cancels it. Seeking to the kept end stays (a playhead at the end, as
+  a player's position is); the README says so.
+- **`SuiLevelMeter`**: a NaN level reads `-∞ dB`, as the bar reads silence (it showed
+  `∞ dB`). The README's linear 0..1 example gives zone levels in range (the defaults,
+  -12 and -3 dB, made the whole bar red).
+- **`SuiShortcutOverlay`**: takes a Python list of shortcuts (it showed nothing).
+- **`SuiList`**: Enter does not activate a disabled row.
+
 ## 0.10.0 — 2026-11-02
 
 An info tip, a hideable sidebar and a list header, for voice-lab first and every app

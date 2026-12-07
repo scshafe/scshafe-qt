@@ -216,3 +216,10 @@ def all_items(root):
     for child in root.childItems():
         out.extend(all_items(child))
     return out
+
+
+def test_nan_reads_as_silence(engine, qtbot):
+    window, meter = meter_scene(engine, qtbot, "level: NaN")
+    assert meter.property("valueText") == "-∞ dB"  # as the bar, which reads silence
+    assert fill_fraction(window) == pytest.approx(0)
+    window.close()
