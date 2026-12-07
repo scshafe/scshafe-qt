@@ -240,11 +240,19 @@ FocusScope {
         for (let i = 0; i < n; ++i)
             rank[order[i]] = i
         const current = _current
+        // A new row count resets the body (its model is the count): keep the scroll position.
+        const reset = order.length !== _order.length
+        const contentX = list.contentX, contentY = list.contentY
         _batch = true
         _order = order
         _rank = rank
         list.currentIndex = current >= 0 && current < n ? rank[current] : -1
         _batch = false
+        if (reset) {
+            list.forceLayout()
+            list.contentY = Math.max(list.originY, Math.min(contentY, list.originY + list.contentHeight - list.height))
+            list.contentX = contentX
+        }
         if (list.currentIndex >= 0)
             list.positionViewAtIndex(list.currentIndex, ListView.Contain)
     }
@@ -258,16 +266,19 @@ FocusScope {
         let current = -1
         let anchor = -1
         if (rowKey !== "" && old.length > 0) {
-            const where = {}
+            // A row without a key (or a later row repeating one) cannot be followed: its
+            // selection goes rather than landing on another row.
+            const keyOf = (r) => r !== null && r !== undefined && r[rowKey] !== undefined && r[rowKey] !== null
+                                 ? r[rowKey] : undefined
+            const where = new Map()
             for (let i = 0; i < fresh.length; ++i) {
-                const r = fresh[i]
-                if (r !== null && r !== undefined)
-                    where[r[rowKey]] = i
+                const k = keyOf(fresh[i])
+                if (k !== undefined && !where.has(k))
+                    where.set(k, i)
             }
             const find = (oldRow) => {
-                const r = old[oldRow]
-                const i = r !== null && r !== undefined ? where[r[rowKey]] : undefined
-                return i === undefined ? -1 : i
+                const k = keyOf(old[oldRow])
+                return k !== undefined && where.has(k) ? where.get(k) : -1
             }
             for (const k of Object.keys(_sel)) {
                 const i = find(Number(k))

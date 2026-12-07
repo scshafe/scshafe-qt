@@ -299,7 +299,8 @@ SuiLevelMeter { label: "Left"; orientation: Qt.Vertical; height: 180; level: lef
 ```
 
 - `level` is in the meter's unit (`from`/`to`, default -60..0 dB; a linear 0..1 works
-  with `from: 0; to: 1; unit: ""`); `-Infinity` reads as silence (`-∞ dB`). The meter
+  with `from: 0; to: 1; unit: ""` and zone levels in that range, e.g. `warnLevel: 0.5;
+  dangerLevel: 0.9`); `-Infinity` and NaN read as silence (`-∞ dB`). The meter
   draws each level as it arrives: no smoothing, so ballistics (VU, PPM) are the app's.
   Nothing in it animates; reduced motion leaves it unchanged.
 - Zones: ok (`--sui-ok`) below `warnLevel` (-12), warn (`--sui-tone-yellow`) up to
@@ -330,6 +331,7 @@ SuiTable {
     ]
     rows: takes                      // a JS array of objects, or a Python list of dicts
     rowKey: "id"                     // keeps selection and current row when rows are replaced
+                                     // (a row without the key loses them; a repeated key: the first)
     selectionMode: "multiple"
     onActivated: (row) => openTake(rows[row])
 }
@@ -350,7 +352,7 @@ SuiTable {
   accept JS arrays; the JS sort takes about 20 ms.
 - Only the rows near the view exist (a `ListView` with `reuseItems`): 44 delegates for
   10,000 rows in a 1000 x 700 window; replace `rows` to update (10,000 dicts convert in
-  about 80 ms).
+  about 80 ms; the scroll position stays, clamped when the new rows are fewer).
 - `columnWidths` (`{ key: width }`) is the user's sizing: bind it to settings to restore
   it, and save on `columnResized(key, width)`; `resetColumnWidth(key)` (double-click a
   header edge) returns to the column's `width`.
@@ -380,16 +382,19 @@ SuiHistogram { label: "Take durations"; values: durations; binWidth: 2.5; xLabel
 - Series fields: `kind`, `x` (default 0, 1, …), `y`, `lower` / `upper` (band), `x0` /
   `x1` (bars), `baseline` (area, default 0), `name`, `tone` (default bucket 1, 2, … by
   position: the categorical palette, 3:1 on every surface), `size` (scatter).
-- Axes: automatic from the data and markers, or `xMin` / `xMax` / `yMin` / `yMax`;
+- Axes: automatic from the data and markers, or `xMin` / `xMax` / `yMin` / `yMax` (a
+  single limit beyond the data keeps the data's span on its far side; crossed limits swap);
   `yNice` (default) / `xNice` extend to whole ticks of 1, 2, 2.5 or 5 x 10^n; `yIntegers`
   for counts; `xGrid` / `yGrid`. The legend shows with two or more named series.
 - The readout is the accessible part: Tab to the chart, ←/→ step through the first
-  series' x values (each step is announced with `Accessible.announce`), Escape hides it;
+  series' x values (a scatter series reads its point at each; each step is announced with
+  `Accessible.announce`), Escape hides it;
   `inspectedX` and `readoutText` expose it. Nothing animates.
 - `SuiHistogram` bins `values` (non-numbers are left out) into `binCount` bins (Sturges
   by default) or `binWidth` bins (aligned to multiples of the width; the largest value
-  gets its own bin), over `from`..`to`; `density` plots shares; `bins` is
-  `[{ x0, x1, count, share }]`.
+  gets its own bin; at most 1,000 bins), over `from`..`to`; `density` plots shares of the
+  binned values (values outside `from`..`to` are left out and counted in `outsideCount`);
+  `bins` is `[{ x0, x1, count, share }]`.
 
 ### Waveform
 
@@ -415,7 +420,9 @@ SuiWaveform {
   and with the keyboard on each step. A press within `SuiTheme.waveformHandleReach` of
   an edge grabs its handle (the nearer; when both share a pixel, the side of the press),
   without jumping to the pointer; the handles never cross.
-- Seeking (press, drag, ←/→, Home/End) stays within the kept frames; a double-click in
+- Seeking (press, drag, ←/→, Home/End) stays within the kept range, its end included (a
+  playhead at the end, as a player's position is); new `bins` for the same take (a finer
+  drawing, a live update) keep a drag, a new `frameCount` cancels it; a double-click in
   them asks to play from that frame. `hoverFrame` / `hoverText` (m:ss.mmm) are the time
   under the pointer; `placeholderText` shows while there are no bins. Nothing animates.
 

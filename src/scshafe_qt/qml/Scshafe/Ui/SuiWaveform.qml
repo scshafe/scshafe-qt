@@ -207,8 +207,7 @@ T.Control {
             trimChanged(start, end)
     }
 
-    onFrameCountChanged: _reset()
-    onBinsChanged: _reset()
+    onFrameCountChanged: _reset()  // a new take; new bins alone (a finer drawing, live updates) keep a drag
     onEnabledChanged: if (!enabled) _reset()
     onEditableChanged: if (!editable && _drag !== "seek") _reset()
     onActiveFocusChanged: if (!activeFocus) _keyboard = false

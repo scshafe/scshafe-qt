@@ -226,3 +226,20 @@ def test_sidebar_click_activates_without_ring(engine, qtbot):
     assert spied.count() == 1 and spied.at(0) == [3]
     assert visible_rings(window.contentItem()) == []
     window.close()
+
+
+def test_enter_does_not_activate_a_disabled_row(engine, qtbot):
+    window = window_scene(engine, qtbot, """
+SuiButton { objectName: "before"; text: "Before" }
+SuiList { objectName: "list"; y: 40; width: 360; height: 200; label: "Takes"; model: ["Take 1", "Take 2"]
+    delegate: SuiListRow { width: ListView.view.width; title: modelData; enabled: index !== 1 } }
+""", 400, 260)
+    lst = find(window, "list")
+    activated = spy(lst, "activated(int)")
+    lst.forceActiveFocus(Qt.FocusReason.TabFocusReason)
+    key(window, Qt.Key.Key_Return)
+    assert activated.count() == 1  # row 0
+    key(window, Qt.Key.Key_Down)
+    key(window, Qt.Key.Key_Return)  # row 1 is disabled
+    assert activated.count() == 1
+    window.close()
