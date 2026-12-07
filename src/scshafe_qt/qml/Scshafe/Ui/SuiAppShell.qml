@@ -6,6 +6,7 @@
 //         content: SuiList { ... }
 //         inspector: SuiTrail { ... }        // optional
 //         inspectorOpen: inspectorToggle.checked
+//         onInspectorOpenRequested: (open) => inspectorToggle.checked = open
 //     }
 //
 // - Each pane fills its slot (`sidebar`, `content`, `inspector`: any Item).
@@ -16,6 +17,13 @@
 // - `inspectorOpen` (and `sidebarOpen`) collapse a pane: it animates on
 //   SuiTheme.duration (instant under reduced motion), leaves the Tab order,
 //   and focus inside it moves to the content.
+// - The panes' open state is the app's to bind. When the user changes it (the
+//   pin, the shortcut, Enter on a splitter) or the app calls toggleSidebar() /
+//   toggleInspector(), the shell first emits `sidebarOpenRequested(open)` /
+//   `inspectorOpenRequested(open)`. A handler that writes the request to the
+//   property's source keeps the binding (`inspectorOpen: toggle.checked` with
+//   `onInspectorOpenRequested: (open) => toggle.checked = open`); when the
+//   property is unchanged after the signal, the shell sets it itself.
 // - `sidebarHideable`: the sidebar is docked (`sidebarOpen`) or hidden. A pin
 //   button in its top-right corner (`pinLabel`) docks and hides it. While it is
 //   hidden, the pointer resting in a SuiTheme.sidebarRevealSize square at the
@@ -63,8 +71,30 @@ Item {
     property string inspectorLabel: "Inspector"
     property string pinLabel: "Pin sidebar"
 
-    function toggleInspector() { inspectorOpen = !inspectorOpen }
-    function toggleSidebar() { sidebarOpen = !sidebarOpen }
+    // Asked before the shell changes a pane's open state (see the header).
+    signal sidebarOpenRequested(bool open)
+    signal inspectorOpenRequested(bool open)
+
+    function toggleInspector() { _requestInspectorOpen(!inspectorOpen) }
+    function toggleSidebar() { _requestSidebarOpen(!sidebarOpen) }
+    // The app answers by writing to the property's source (its binding stays); unanswered,
+    // the shell sets the property (an assignment, which replaces a binding).
+    function _requestSidebarOpen(open) {
+        const before = sidebarOpen
+        if (open === before)
+            return
+        sidebarOpenRequested(open)
+        if (sidebarOpen === before)
+            sidebarOpen = open
+    }
+    function _requestInspectorOpen(open) {
+        const before = inspectorOpen
+        if (open === before)
+            return
+        inspectorOpenRequested(open)
+        if (inspectorOpen === before)
+            inspectorOpen = open
+    }
 
     readonly property bool hasInspector: inspector !== null
     readonly property real _sidebarRoom: Math.max(sidebarMinWidth,
@@ -266,9 +296,9 @@ Item {
             icon.name: "pin"
             checkable: true
             checked: shell.sidebarOpen
-            // The shell owns the state: apply the toggle, then follow it again.
+            // Ask for the toggle, then follow the shell's state again (whatever the answer).
             onToggled: {
-                shell.sidebarOpen = checked
+                shell._requestSidebarOpen(checked)
                 checked = Qt.binding(() => shell.sidebarOpen)
             }
         }
@@ -288,7 +318,7 @@ Item {
         step: shell.resizeStep
         direction: 1
         onResizeRequested: (size) => shell._resize("sidebar", size)
-        onCollapseRequested: shell.sidebarOpen = false
+        onCollapseRequested: shell._requestSidebarOpen(false)
     }
 
     Rectangle {
@@ -342,7 +372,7 @@ Item {
         step: shell.resizeStep
         direction: -1
         onResizeRequested: (size) => shell._resize("inspector", size)
-        onCollapseRequested: shell.inspectorOpen = false
+        onCollapseRequested: shell._requestInspectorOpen(false)
     }
 
     Rectangle {

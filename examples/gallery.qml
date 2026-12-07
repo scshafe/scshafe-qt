@@ -121,6 +121,7 @@ Window {
         objectName: "shell"
         anchors.fill: parent
         inspectorOpen: inspectorToggle.checked
+        onInspectorOpenRequested: (open) => inspectorToggle.checked = open  // keeps the binding
         // Pin to hide; hover the content's top-left corner to peek; ⌃⌘S (Ctrl+Super+S) toggles.
         sidebarHideable: true
         sidebarShortcut: "Ctrl+Meta+S"
@@ -501,7 +502,10 @@ Window {
                                     pinnedLevel: -42
                                     pinnedLabel: "Gate threshold"
                                     pinEditable: true
-                                    onPinMoved: (level) => gateText.text = "Gate opens at " + level.toFixed(0) + " dB"
+                                    onPinMoved: (level) => {   // the pin is the app's: write it back
+                                        pinnedLevel = Math.round(level)
+                                        gateText.text = "Gate opens at " + pinnedLevel + " dB"
+                                    }
                                 }
                                 SuiText { id: gateText; variant: "caption"; text: "Drag the knob, or Tab to it and use the arrows." }
                             }

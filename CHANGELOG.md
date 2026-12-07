@@ -7,6 +7,36 @@ are never deleted, replaced or reused.
 
 ## Unreleased
 
+State and bindings: an app's binding survives the user (README, "State and bindings";
+decided on the 2026-11 review, #19). Every change is covered in `tests/test_state.py`.
+
+- **`SuiSlider`**: the keys move the value through Qt's own `increase()` / `decrease()`,
+  as the pointer does, so a binding on `value` (e.g. `value: player.position`) survives
+  arrows, PageUp/PageDown and Home/End; it was replaced by the first key. `decimals`
+  follows any step (`0.25` shows `0.25`, `2.5` shows `2.5`; both were rounded).
+- **`SuiRadioButton`**: the arrow keys check through Qt's `toggle()`, so a binding on
+  `checked` survives them. A focused button stays a Tab stop until focus leaves, so an
+  app checking another button meanwhile no longer makes Qt warn.
+- **`SuiSearchField`** (and `SuiListHeader`'s search): clearing (Escape, the clear
+  button, `clear()`) is an edit: it emits `textEdited()` with the empty text, then
+  `cleared()`, and keeps a binding on `text`. `onTextEdited: setSearch(text)` alone now
+  sees the clear.
+- **`SuiAppShell`**: new `sidebarOpenRequested(open)` and `inspectorOpenRequested(open)`,
+  emitted before the pin, the shortcut, Enter on a splitter, `toggleSidebar()` or
+  `toggleInspector()` changes a pane. A handler that writes the request to the source of
+  a bound `sidebarOpen` / `inspectorOpen` keeps the binding (`inspectorOpen:
+  toggle.checked` died at the first Enter on the splitter); unanswered, the shell sets
+  the property as before.
+- **`SuiBanner`**: `dismiss()` emits `dismissed()` first, then hides the banner only if
+  `open` is still true, so a handler that clears the source of a bound `open` keeps the
+  binding.
+- **`SuiLevelMeter`** (behaviour change): the pin is the app's, as `SuiWaveform`'s trim
+  is. The user's moves emit `pinMoved(level)` and no longer set `pinnedLevel`, so a
+  binding on it survives and the app may answer with a level of its own (rounded,
+  snapped). The README always said to write it back from `onPinMoved`; an app that did
+  not must now (`onPinMoved: (level) => pinnedLevel = level` restores 0.10.0's behaviour).
+- Gallery: the inspector toggle answers the shell; the gate meter writes its pin back.
+
 ## 0.10.0 — 2026-11-02
 
 An info tip, a hideable sidebar and a list header, for voice-lab first and every app

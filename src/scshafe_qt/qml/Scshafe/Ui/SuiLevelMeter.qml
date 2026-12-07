@@ -5,7 +5,7 @@
 //     SuiLevelMeter {
 //         label: "Microphone"; level: input.rmsDb
 //         pinnedLevel: settings.gateDb; pinnedLabel: "Gate threshold"; pinEditable: true
-//         onPinMoved: (level) => settings.gateDb = level
+//         onPinMoved: (level) => settings.gateDb = level      // the pin is the app's
 //     }
 //
 // `level` is in the meter's unit, `from`..`to` (default -60..0 dB; pass a
@@ -23,8 +23,12 @@
 // - Pinned level (`pinnedLevel`, NaN for none): a marker the app pins (a
 //   target or a gate threshold), named `pinnedLabel`. With `pinEditable` it
 //   is a Slider the user moves: Tab to it, arrows by `pinStep` (PageUp/Down
-//   ten), Home/End, drag it or click the meter; `pinMoved(level)` fires and
-//   `pinnedLevel` follows (write it back from onPinMoved).
+//   ten), Home/End, drag it or click the meter. The pin is the app's, as a
+//   waveform's trim is: the user's moves emit `pinMoved(level)` and the meter
+//   never sets `pinnedLevel` itself, so the app writes the level back (or one of
+//   its own, e.g. rounded): `onPinMoved: (level) => settings.gateDb = level`.
+//   A binding on `pinnedLevel` therefore stays. (Before 0.10.1 the meter also
+//   set it.)
 // - `showScale` draws tick labels every `scaleStep` units (automatic when 0)
 //   and `showValue` the level as `valueText` (`decimals`, `unit`).
 // - `orientation`: Qt.Horizontal (default) or Qt.Vertical (bottom = `from`).
@@ -323,13 +327,11 @@ T.ProgressBar {
             Accessible.description: meter._format(meter.pinnedLevel)
             Accessible.ignored: !meter.pinEditable
 
+            // A request: the app writes the level back to pinnedLevel (or its source).
             function _set(v) {
-                const before = meter.pinnedLevel
                 const clamped = Math.max(Math.min(meter.from, meter.to), Math.min(Math.max(meter.from, meter.to), v))
-                if (clamped === before)
-                    return
-                meter.pinnedLevel = clamped
-                meter.pinMoved(clamped)
+                if (clamped !== meter.pinnedLevel)
+                    meter.pinMoved(clamped)
             }
             onMoved: {
                 _set(value)

@@ -12,8 +12,9 @@
 // group behaves as one control, as browsers do: Tab reaches only its checked
 // button (or the first, when none is checked), and the arrow keys move to the
 // next or previous button and check it (wrapping), emitting `toggled()`.
-// Space checks the focused button. Accessible: RadioButton named by `text`
-// (else `label`), described by `description`; name the group with a Grouping
+// Space checks the focused button. The keys check through Qt's own toggle(), as
+// a click does, so a binding on `checked` survives them. Accessible:
+// RadioButton named by `text` (else `label`), described by `description`; name the group with a Grouping
 // around it (e.g. a SuiText section heading and Accessible.name on the Column).
 import QtQuick
 import QtQuick.Templates as T
@@ -51,7 +52,8 @@ T.RadioButton {
                              implicitContentHeight + topPadding + bottomPadding)
     padding: 0
     spacing: SuiTheme.spaceSm
-    focusPolicy: _tabStop ? Qt.StrongFocus : Qt.ClickFocus
+    // A focused button stays a Tab stop until focus leaves (the app may check another meanwhile).
+    focusPolicy: _tabStop || activeFocus ? Qt.StrongFocus : Qt.ClickFocus
     hoverEnabled: true
     opacity: enabled ? 1 : SuiTheme.disabledOpacity
     font.pixelSize: SuiTheme.fontSizeMd
@@ -78,7 +80,7 @@ T.RadioButton {
         const next = peers[(i + delta + peers.length) % peers.length]
         next.forceActiveFocus(Qt.TabFocusReason)
         if (!next.checked) {
-            next.checked = true
+            next.toggle()  // Qt's path (exclusive groups included): an assignment would replace a binding
             next.toggled()
         }
         event.accepted = true

@@ -89,15 +89,15 @@ Imports are versionless (`import Scshafe.Ui`).
 
 | Component | What it is | Keyboard / accessibility |
 | --- | --- | --- |
-| `SuiAppShell` | sidebar \| content \| inspector frame; `sidebar`, `content`, `inspector` slots; `inspectorOpen` / `sidebarOpen` collapse a pane; `sidebarHideable`: a pin docks / hides the sidebar, and while hidden, hovering the content's top-left corner reveals it as an overlay; `sidebarShortcut` toggles it; `settingsCategory` persists it | splitters are Tab stops (role Separator): ←/→ resize by `resizeStep` (Shift ×4), Home/End min/max, Enter collapses; drag resizes; panes are named Panes; the pin is a CheckBox (`pinLabel`); a hidden sidebar is out of the Tab order (the shortcut docks it) |
+| `SuiAppShell` | sidebar \| content \| inspector frame; `sidebar`, `content`, `inspector` slots; `inspectorOpen` / `sidebarOpen` collapse a pane (asked first: `sidebarOpenRequested(open)`, `inspectorOpenRequested(open)`); `sidebarHideable`: a pin docks / hides the sidebar, and while hidden, hovering the content's top-left corner reveals it as an overlay; `sidebarShortcut` toggles it; `settingsCategory` persists it | splitters are Tab stops (role Separator): ←/→ resize by `resizeStep` (Shift ×4), Home/End min/max, Enter collapses; drag resizes; panes are named Panes; the pin is a CheckBox (`pinLabel`); a hidden sidebar is out of the Tab order (the shortcut docks it) |
 | `SuiSidebarList` + `SuiSidebarItem` | navigation list: icon, label, count badge, health dot (`status`: `ok` / `held` / `failing` / `none`), section headers (`section` role) | one Tab stop; ↑/↓ Home/End PgUp/PgDn move (skip disabled), Enter/Return/Space activate (`activated(index)`, `selectedIndex`); status and count in the accessible description |
 | `SuiList` + `SuiListRow` | single-selection `ListView` (`currentIndex`) of two-line rows (`title`, `subtitle`, `meta`, `unread`; children go to a trailing slot) | one Tab stop; ↓/`j`, ↑/`k` emit `nextRequested()` / `previousRequested()` and move (unless `autoNavigate: false`); Enter / double-click emit `activated(index)`; `selectNext()` etc. for app shortcuts |
 | `SuiChip`, `SuiBadge` | pills: `tone` `neutral` / `info` / `ok` / `warn` / `danger` or a bucket `bucket1`…`bucket8` (or 1–8); badge shows `count` (99+) | StaticText named by the text |
 | `SuiButton`, `SuiIconButton` | buttons; the icon button needs `label` (its accessible name; a `required` property) and `icon.name` (built-in) or `icon.source`; `checkable` toggles | Space/Enter; role Button (CheckBox when checkable) |
-| `SuiTextField`, `SuiSearchField` | inputs; search has an icon, a clear button and a `/` hook; `compact` makes either `SuiTheme.controlHeightSm` high | `/` anywhere (not while typing in another field) fires `focusRequested()` then focuses and selects; Escape clears (`cleared()`), then propagates |
+| `SuiTextField`, `SuiSearchField` | inputs; search has an icon, a clear button and a `/` hook; `compact` makes either `SuiTheme.controlHeightSm` high | `/` anywhere (not while typing in another field) fires `focusRequested()` then focuses and selects; Escape clears (as an edit: `textEdited()`, then `cleared()`), then propagates |
 | `SuiListHeader` | a compact header for above a list: a search field, an optional result count (`resultCount`, `totalCount`) and a funnel button whose menu toggles `filters` (`{ key, text, section, exclusive }`) into `activeFilters`, with Clear; tinted with a count badge while any filter is active | ⌘F / Ctrl+F (`focusShortcut`) focuses the search from anywhere, Escape clears it; the funnel is a ButtonMenu (Space / Return / ↓ open the menu at the first option, Escape closes, focus returns), described by the active filters; a ToolBar named `label` |
 | `SuiEmptyState` | icon, title, description, action slot | Grouping named by the title |
-| `SuiBanner` | inline status (`tone` info / ok / warn / danger), `dismissible` | warn/danger are AlertMessages; the dismiss button is a Tab stop |
+| `SuiBanner` | inline status (`tone` info / ok / warn / danger), `dismissible` (`dismissed()` is asked first, then it hides) | warn/danger are AlertMessages; the dismiss button is a Tab stop |
 | `SuiToast`, `SuiToastHost` | `host.show(text, { title, tone, timeout, actionText, onAction })`, `dismiss(id)`, `clear()`; stacks bottom-right, at most `maxToasts` | AlertMessage; announced with `Accessible.announce` (assertive for danger); the timeout pauses on hover / focus; Escape dismisses |
 | `SuiDialog`, `SuiSheet` | modal dialog (`title`, `description`, content, `actions`) and a sheet sliding from an `edge` | focus moves in on open, Tab is trapped inside, Escape rejects, focus returns to the opener (with its ring if it had keyboard focus); role Dialog named by the title |
 | `SuiTrail` | vertical steps: `title`, `outcome` (+ `outcomeTone`), `detail`, `via` tag, `warning` marker | List of ListItems ("2. Classifier: Receipts", description = detail, via, warning) |
@@ -108,7 +108,7 @@ Imports are versionless (`import Scshafe.Ui`).
 | `SuiRadioButton` | one choice of an exclusive group (same parent, or a `ButtonGroup`), with `description` | the group is one Tab stop (its checked button); ↑/↓/←/→ move and check, wrapping; RadioButton role |
 | `SuiSelect` | drop-down of one option (`ComboBox`): strings or objects with `textRole` / `valueRole`; `placeholderText` for no choice; as wide as its widest option | Space/Enter opens, ↑/↓ and typing move, Enter chooses, Escape closes; closed, ↑/↓ change it; ComboBox named by `label`, described by the choice |
 | `SuiSlider` | number in a range (`from`, `to`, `stepSize`), horizontal or vertical; `unit`, `decimals`, `showValue` draws `valueText` | arrows one step (1 % without `stepSize`), PgUp/PgDn ten, Home/End the ends; `moved()` for every user change; Slider named by `label`, value interface, described by `valueText` |
-| `SuiLevelMeter` | live level (`level`, `from`..`to`, default -60..0 dB) in ok / warn / danger zones (`warnLevel`, `dangerLevel`), peak hold (`peak`), a latched clip lamp (`clipped`, `reset()`), a scale and `valueText`; a pinned-level marker (`pinnedLevel`, `pinnedLabel`), user-movable with `pinEditable` (`pinMoved(level)`); horizontal or vertical | ProgressBar named by `label` with the level as its value, described by level, peak, pin and clipping; an editable pin is a Slider Tab stop: arrows by `pinStep`, PgUp/PgDn ten, Home/End, drag or click |
+| `SuiLevelMeter` | live level (`level`, `from`..`to`, default -60..0 dB) in ok / warn / danger zones (`warnLevel`, `dangerLevel`), peak hold (`peak`), a latched clip lamp (`clipped`, `reset()`), a scale and `valueText`; a pinned-level marker (`pinnedLevel`, `pinnedLabel`), user-movable with `pinEditable` (`pinMoved(level)`: the app writes it back); horizontal or vertical | ProgressBar named by `label` with the level as its value, described by level, peak, pin and clipping; an editable pin is a Slider Tab stop: arrows by `pinStep`, PgUp/PgDn ten, Home/End, drag or click |
 | `SuiProgressBar` | determinate progress (`from`, `to`, `value`): `label` above, `valueText` beside (a percentage by default), `tone` `accent` / `ok` / `warn` / `danger`; `cancellable` adds a cancel button emitting `cancelRequested()` | ProgressBar named by `label`, described by `valueText`, Qt's value interface; the cancel button is a Tab stop named `cancelLabel` ("Cancel <label>") |
 | `SuiTable` | sortable, virtualised data table (`columns`, `rows`: a JS array or a Python list of dicts; 10,000 rows sort in ~20 ms and scroll at ~3 ms a frame); resizable columns (`columnWidths`, `columnResized`), row selection (`selectionMode` single / multiple / none, `selectedRows`, `currentRow`, `rowKey` keeps it across new rows), `format` / `tone` per column | Table named by `label`; the header is one Tab stop (←/→ between ColumnHeaders, Enter/Space sort, Ctrl+←/→ resize), the body another (↑/↓ PgUp/PgDn Home/End, Shift extends, Ctrl moves without selecting, Space toggles, Ctrl+A, Enter / double-click `activated(row)`); rows are ListItems named "Title: value, …" |
 | `SuiWaveform` | a recording's waveform (`bins`: min/max pairs in -1..1) over `frameCount` frames at `sampleRate`, the kept frames `trimStart`..`trimEnd` (the rest shaded), a `playhead`; controlled: `seekRequested(frame)` on press, drag or a key, `trimChanged(start, end)` when a handle is released (`editable`), `playRequested(frame)` on a double-click; the time under the pointer | Slider named by `label`, described "kept X to Y of Z seconds", value interface in seconds; ←/→ step 0.1 s from the playhead, Home/End the kept edges; with `editable` each handle is a Slider Tab stop (←/→ 0.1 s, PgUp/PgDn 1 s, Home/End) |
@@ -149,6 +149,46 @@ keyboard focus only (text fields for any focus, as browsers do). Lists are one
 Tab stop with roving focus on the current row, which holds active focus (so a
 screen reader announces it); the ring returns after a pointer click as soon as
 an arrow key is used (the `:focus-visible` heuristic).
+
+### State and bindings
+
+When the user changes something, who sets the property decides whether an app's
+binding on it survives (an assignment in QML replaces a binding). The rule (0.10.1):
+
+- **Form values are the control's, as in Qt.** `SuiSlider`'s `value`, the toggles'
+  `checked`, `SuiSelect`'s `currentIndex` and the text fields' `text` change as the user
+  acts, through Qt's own paths for the pointer and the keys alike, so a binding such as
+  `value: player.position` stays: the control shows the user's value until the source
+  changes, then follows it again. Listen to the user-change signal (`moved()`,
+  `toggled()`, `activated()`, `textEdited()`) to write the value back. Clearing a search
+  field is an edit too (`textEdited()` with the empty text, then `cleared()`).
+- **Values kept in QML are assigned.** `SuiList`'s `currentIndex`, `SuiSidebarList`'s
+  `selectedIndex`, `SuiListHeader`'s `activeFilters`, `SuiTable`'s `columnWidths` and the
+  shell's `sidebarWidth` / `inspectorWidth` are set by the component as the user acts,
+  which replaces a binding on them: bind them with a `Binding` element, or write the
+  change back in the signal handler and bind again.
+- **State the app owns is asked for.** `SuiLevelMeter`'s pin and `SuiWaveform`'s trim and
+  playhead are the app's: the user's moves only emit `pinMoved(level)`,
+  `trimChanged(start, end)` or `seekRequested(frame)`, and the app writes them back (or
+  a value of its own, e.g. rounded).
+- **The shell's panes and a banner are asked first.** `SuiAppShell` emits
+  `sidebarOpenRequested(open)` / `inspectorOpenRequested(open)` (from the pin, the
+  shortcut, Enter on a splitter, `toggleSidebar()` / `toggleInspector()`) and `SuiBanner`
+  emits `dismissed()`, before changing anything. A handler that writes the request to
+  the source keeps the binding; when the property is unchanged after the signal, the
+  component sets it itself, so the pin, the shortcut and dismissing work without any app
+  code.
+
+```qml
+SuiAppShell {
+    inspectorOpen: inspectorToggle.checked
+    onInspectorOpenRequested: (open) => inspectorToggle.checked = open   // the binding stays
+}
+SuiSlider { label: "Position"; to: player.duration; value: player.position; onMoved: player.seek(value) }
+SuiLevelMeter { label: "Input"; level: input.db; pinnedLevel: settings.gateDb; pinEditable: true
+                onPinMoved: (level) => settings.gateDb = Math.round(level) }
+SuiBanner { tone: "danger"; text: job.error; dismissible: true; open: job.failed; onDismissed: job.acknowledge() }
+```
 
 ### Gallery
 
@@ -270,8 +310,10 @@ SuiLevelMeter { label: "Left"; orientation: Qt.Vertical; height: 180; level: lef
 - The pinned-level marker is the app's (a target, a gate threshold; NaN hides it), drawn
   in the accent with a halo. With `pinEditable` the user moves it: it is a Slider (Tab
   stop, ring for keyboard focus) moved by the arrows (`pinStep`, default 1), PageUp /
-  PageDown (ten steps), Home/End, a drag or a click on the meter. `pinMoved(level)` fires
-  and `pinnedLevel` follows; write it back from the handler.
+  PageDown (ten steps), Home/End, a drag or a click on the meter. Each move emits
+  `pinMoved(level)` and nothing else: write it (or a level of your own) back to
+  `pinnedLevel` or its source, and a binding on `pinnedLevel` stays (before 0.10.1 the
+  meter also set it, replacing the binding).
 - `showScale` (tick labels every `scaleStep`, or the smallest step whose labels do not
   collide), `showValue` (`valueText`, `decimals`, `unit`), `showClip`, `peakHold`.
 
@@ -390,8 +432,7 @@ ColumnLayout {
             { key: "long", text: "Long-form", section: "Labels" }
         ]
         resultCount: library.shown; totalCount: library.total
-        onTextEdited: library.setSearch(text)
-        onCleared: library.setSearch("")
+        onTextEdited: library.setSearch(text)        // clearing (Escape, the button) is an edit too
         onFilterToggled: (key, active) => library.setFilter(key, active)
     }
     SuiList { ... }
@@ -448,6 +489,9 @@ SuiAppShell {
   restored on load without animating and written on change. Set the application's
   `organizationName` and `applicationName` (as for any `QSettings`), or point
   `settingsLocation` at a file. Do not bind `sidebarOpen` then: the restore assigns it.
+- Before the pin, the shortcut or Enter on the splitter changes `sidebarOpen`, the shell
+  emits `sidebarOpenRequested(open)`; an app that binds `sidebarOpen` writes the request
+  to its source there and keeps the binding (see State and bindings).
 - Docking and hiding move the content on `SuiTheme.duration`; the overlay slides in on
   twice that and out on it; under reduced motion both are instant (the delays stay).
   A collapsing sidebar now slides out at full width (0.9 squeezed it).

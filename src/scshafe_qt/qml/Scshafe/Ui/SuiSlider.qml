@@ -8,6 +8,9 @@
 // onValueChanged for writing back) and `pressed`.
 // Keyboard: arrows move one step (`stepSize`, else 1 % of the range),
 // PageUp/PageDown ten, Home/End to `from`/`to`; Right/Up increase.
+// `value` is the slider's, as in Qt: the pointer and the keys set it (through
+// Qt's own increase() / decrease()), so a binding such as `value: player.position`
+// survives them and the slider follows its source again when the source changes.
 // `valueText` (the value with `decimals` and `unit`; bind it to show something
 // else) is drawn beside the track when `showValue` (in `valueWidth`), and is
 // the accessible description. Accessible: Slider named by `label`, with Qt's value interface.
@@ -20,8 +23,9 @@ T.Slider {
     property string label: ""
     property string unit: ""
     property bool showValue: false
-    // Digits after the point: from stepSize (0.5 -> 1), else from the range.
-    property int decimals: stepSize > 0 ? Math.max(0, Math.ceil(-Math.log10(stepSize) - 1e-9))
+    // Digits after the point: as many as stepSize has (0.5 -> 1, 0.25 -> 2, 2.5 -> 1),
+    // else from the range.
+    property int decimals: stepSize > 0 ? _decimalsOf(stepSize)
                                         : Math.abs(to - from) <= 1 ? 2 : Math.abs(to - from) <= 10 ? 1 : 0
     property string valueText: _format(value)
     // Room for valueText beside the track: the wider of the two ends (digits are
@@ -39,11 +43,37 @@ T.Slider {
         const n = Number(v).toFixed(decimals)
         return unit !== "" ? n + " " + unit : n
     }
-    function _setFromKey(v) {
+    function _decimalsOf(step) {
+        for (let d = 0; d <= 10; d++) {
+            const scaled = step * Math.pow(10, d)
+            if (Math.round(scaled) >= 1 && Math.abs(scaled - Math.round(scaled)) < 1e-6)
+                return d
+        }
+        return Math.max(0, Math.ceil(-Math.log10(step) - 1e-9)) + 1  // 1/3 and the like: two digits
+    }
+    // A key's change by `delta`, through Qt's increase() / decrease() as the pointer's goes
+    // through Qt: an assignment from here would replace an app's binding on `value`. Qt steps
+    // by stepSize, so a different step is set for the one call and put back (an app's binding
+    // on stepSize itself would not survive that; a literal stepSize is unaffected).
+    function _stepBy(delta) {
+        if (delta === 0 || !isFinite(delta))
+            return
         const before = value
-        value = Math.max(Math.min(from, to), Math.min(Math.max(from, to), v))
+        const saved = stepSize
+        if (Math.abs(delta) !== saved)
+            stepSize = Math.abs(delta)
+        if (delta > 0)
+            increase()
+        else
+            decrease()
+        if (stepSize !== saved)
+            stepSize = saved
         if (value !== before)
             moved()
+    }
+    // To an end: a step past it, which Qt clamps to the end exactly.
+    function _stepTo(end) {
+        _stepBy(end === value ? 0 : (end > value ? 1 : -1) * (Math.abs(to - from) + 1))
     }
 
     implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
@@ -78,12 +108,12 @@ T.Slider {
             return
         const up = from <= to ? 1 : -1
         switch (event.key) {
-        case Qt.Key_Right: case Qt.Key_Up: _setFromKey(value + up * _keyStep); break
-        case Qt.Key_Left: case Qt.Key_Down: _setFromKey(value - up * _keyStep); break
-        case Qt.Key_PageUp: _setFromKey(value + up * 10 * _keyStep); break
-        case Qt.Key_PageDown: _setFromKey(value - up * 10 * _keyStep); break
-        case Qt.Key_Home: _setFromKey(from); break
-        case Qt.Key_End: _setFromKey(to); break
+        case Qt.Key_Right: case Qt.Key_Up: _stepBy(up * _keyStep); break
+        case Qt.Key_Left: case Qt.Key_Down: _stepBy(-up * _keyStep); break
+        case Qt.Key_PageUp: _stepBy(up * 10 * _keyStep); break
+        case Qt.Key_PageDown: _stepBy(-up * 10 * _keyStep); break
+        case Qt.Key_Home: _stepTo(from); break
+        case Qt.Key_End: _stepTo(to); break
         default: return
         }
         event.accepted = true
