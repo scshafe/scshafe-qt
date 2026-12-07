@@ -80,6 +80,10 @@ def test_spacing_radius_and_type_scale(theme):
     assert [theme.property(n) for n in ("spaceXs", "spaceSm", "spaceMd", "spaceLg", "spaceXl", "space2xl")] == [
         4, 8, 12, 16, 24, 32,
     ]
-    assert theme.property("radius") == theme.property("radiusMd") == 8
+    # @scshafe/ui 0.9.0 radii (were 6 / 8 / 10 before it).
+    assert [theme.property(n) for n in ("radiusSm", "radiusMd", "radiusLg", "radiusXl", "radiusPill")] == [
+        8, 12, 16, 20, 999,
+    ]
+    assert theme.property("radius") == theme.property("radiusMd")
     sizes = [theme.property(f"fontSize{s}") for s in ("Xs", "Sm", "Md", "Base", "Lg", "Xl", "2xl", "3xl")]
     assert sizes == sorted(sizes) and len(set(sizes)) == len(sizes)

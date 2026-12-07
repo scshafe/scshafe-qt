@@ -7,7 +7,7 @@ import json
 import gen_tokens
 import pytest
 from conftest import ROOT
-from gen_tokens import Ref, Rgba, Shadow, parse_value, qml_name
+from gen_tokens import Layers, Ref, Rgba, Shadow, parse_value, qml_name
 from PySide6.QtGui import QColor
 
 SNAPSHOT = json.loads((ROOT / "tokens" / "sui-tokens.json").read_text())
@@ -43,6 +43,16 @@ def assert_color(actual, expected: Rgba, label: str):
     assert color.alphaF() == pytest.approx(expected.a, abs=1 / 255), label
 
 
+def assert_shadow(actual, expected: Shadow, label: str):
+    assert (actual["offsetX"], actual["offsetY"], actual["blur"], actual["spread"]) == (
+        expected.x,
+        expected.y,
+        expected.blur,
+        expected.spread,
+    ), label
+    assert_color(actual["color"], expected.color, label)
+
+
 def assert_token(theme, token, theme_name):
     label = f"{token['name']} ({theme_name})"
     actual = theme.property(qml_name(token["name"]))
@@ -52,14 +62,16 @@ def assert_token(theme, token, theme_name):
     elif isinstance(expected, Rgba):
         assert_color(actual, expected, label)
     elif isinstance(expected, Shadow):
-        actual = plain(actual)
-        assert (actual["offsetX"], actual["offsetY"], actual["blur"], actual["spread"]) == (
-            expected.x,
-            expected.y,
-            expected.blur,
-            expected.spread,
-        ), label
-        assert_color(actual["color"], expected.color, label)
+        assert_shadow(plain(actual), expected, label)
+    elif isinstance(expected, Layers):
+        layers = plain(actual)
+        assert len(layers) == len(expected.shadows), label
+        for layer, shadow in zip(layers, expected.shadows, strict=True):
+            assert_shadow(plain(layer), shadow, label)
+    elif expected[0] == "bezier":  # easing.bezierCurve: the two control points, then the end (1, 1)
+        assert plain(actual) == pytest.approx([*expected[1], 1, 1]), label
+    elif expected[0] == "ratio":
+        assert actual == pytest.approx(expected[1]), label
     else:
         kind, value = expected
         assert actual == value, f"{label}: {actual!r} != {value!r} ({kind})"
@@ -130,6 +142,11 @@ def test_themed_tokens_differ_between_themes(theme):
         ("0s", ("ms", 0)),
         ("0 10px 34px rgba(0, 0, 0, 0.22)", Shadow(0, 10, 34, 0, Rgba(0, 0, 0, 0.22))),
         ("ui-monospace, Menlo, monospace", ("string", "ui-monospace, Menlo, monospace")),
+        ("180%", ("ratio", 1.8)),
+        ("cubic-bezier(0.34, 1.36, 0.64, 1)", ("bezier", (0.34, 1.36, 0.64, 1))),
+        ("0 8px 24px rgba(15, 23, 42, 0.1), 0 1px 3px rgba(15, 23, 42, 0.08)",
+         Layers((Shadow(0, 8, 24, 0, Rgba(15, 23, 42, 0.1)), Shadow(0, 1, 3, 0, Rgba(15, 23, 42, 0.08))))),
+        ("a, b", ("string", "a, b")),  # commas alone do not make layers
     ],
 )
 def test_css_value_parser(css, expected):

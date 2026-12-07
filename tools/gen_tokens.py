@@ -236,6 +236,8 @@ _RGBA = re.compile(r"^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*
 _VAR = re.compile(r"^var\((--sui-[a-z0-9-]+)\)$")
 _PX = re.compile(r"^(-?[\d.]+)px$")
 _TIME = re.compile(r"^([\d.]+)(ms|s)$")
+_PERCENT = re.compile(r"^(-?[\d.]+)%$")
+_BEZIER = re.compile(r"^cubic-bezier\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\)$")
 _SHADOW = re.compile(r"^(-?[\d.]+)(?:px)?\s+(-?[\d.]+)(?:px)?\s+([\d.]+)(?:px)?(?:\s+(-?[\d.]+)(?:px)?)?\s+(rgba?\(.*\)|#[0-9a-fA-F]+)$")
 
 
@@ -257,6 +259,13 @@ class Shadow:
 
 
 @dataclass(frozen=True)
+class Layers:
+    """A layered shadow (CSS `a, b`): its layers, the topmost first."""
+
+    shadows: tuple[Shadow, ...]
+
+
+@dataclass(frozen=True)
 class Ref:
     name: str
 
@@ -274,8 +283,29 @@ def parse_color(value: str) -> Rgba | None:
     return None
 
 
+def _split_layers(value: str) -> list[str]:
+    """`a, b` at the top level (commas inside rgba() stay)."""
+    parts, depth, start = [], 0, 0
+    for i, ch in enumerate(value):
+        depth += {"(": 1, ")": -1}.get(ch, 0)
+        if ch == "," and depth == 0:
+            parts.append(value[start:i])
+            start = i + 1
+    parts.append(value[start:])
+    return [part.strip() for part in parts]
+
+
+def _parse_shadow(value: str) -> Shadow | None:
+    if m := _SHADOW.match(value):
+        color = parse_color(m.group(5))
+        if color is not None:
+            return Shadow(float(m.group(1)), float(m.group(2)), float(m.group(3)), float(m.group(4) or 0), color)
+    return None
+
+
 def parse_value(value: str):
-    """Return Ref | Rgba | Shadow | ("px", n) | ("ms", n) | ("string", s)."""
+    """Return Ref | Rgba | Shadow | Layers | ("px", n) | ("ms", n) | ("ratio", n) |
+    ("bezier", (x1, y1, x2, y2)) | ("string", s)."""
     value = value.strip()
     if m := _VAR.match(value):
         return Ref(m.group(1))
@@ -286,12 +316,15 @@ def parse_value(value: str):
     if m := _TIME.match(value):
         n = float(m.group(1)) * (1000 if m.group(2) == "s" else 1)
         return ("ms", _num(str(n)))
-    if m := _SHADOW.match(value):
-        color = parse_color(m.group(5))
-        if color is not None:
-            return Shadow(
-                float(m.group(1)), float(m.group(2)), float(m.group(3)), float(m.group(4) or 0), color
-            )
+    if m := _PERCENT.match(value):  # 180% -> 1.8 (a factor)
+        return ("ratio", _num(str(float(m.group(1)) / 100)))
+    if m := _BEZIER.match(value):
+        return ("bezier", tuple(_num(m.group(i)) for i in range(1, 5)))
+    if (shadow := _parse_shadow(value)) is not None:
+        return shadow
+    layers = _split_layers(value)
+    if len(layers) > 1 and all(_parse_shadow(layer) is not None for layer in layers):
+        return Layers(tuple(_parse_shadow(layer) for layer in layers))
     return ("string", value)
 
 
@@ -329,11 +362,13 @@ def _qml_type(parsed, by_name: dict, seen=()) -> str:
         return _qml_type(parse_value(target["light"]), by_name, (*seen, parsed.name))
     if isinstance(parsed, Rgba):
         return "color"
-    if isinstance(parsed, Shadow):
+    if isinstance(parsed, (Shadow, Layers)):
         return "var"
     kind = parsed[0]
-    if kind in ("px", "ms"):
+    if kind in ("px", "ms", "ratio"):
         return "int" if isinstance(parsed[1], int) else "real"
+    if kind == "bezier":
+        return "var"
     return "string"
 
 
@@ -350,9 +385,13 @@ def _qml_expr(parsed, by_name: dict) -> str:
             f"blur: {_fmt_num(parsed.blur)}, spread: {_fmt_num(parsed.spread)}, "
             f"color: {_qml_color(parsed.color)} }})"
         )
+    if isinstance(parsed, Layers):
+        return "[" + ", ".join(_qml_expr(layer, by_name)[1:-1] for layer in parsed.shadows) + "]"
     kind, val = parsed
-    if kind in ("px", "ms"):
+    if kind in ("px", "ms", "ratio"):
         return _fmt_num(val)
+    if kind == "bezier":  # ready for `easing.type: Easing.BezierSpline; easing.bezierCurve: ...`
+        return "[" + ", ".join(_fmt_num(v) for v in (*val, 1, 1)) + "]"
     return json.dumps(val)
 
 

@@ -553,8 +553,15 @@ is `SuiTheme.textStrong`; `SuiTheme.registry` maps CSS names to property names).
   theme = engine.singletonInstance("Scshafe.Ui", "SuiTheme")   # after scshafe_qt.register(engine)
   theme.setProperty("reducedMotion", True)
   ```
-- Units: lengths are logical pixels (CSS px), durations milliseconds; shadows are
-  `{ offsetX, offsetY, blur, spread, color }` for `MultiEffect`.
+- Units: lengths are logical pixels (CSS px), durations milliseconds, percentages
+  factors (`--sui-glass-saturate` 180% is `1.8`); shadows are
+  `{ offsetX, offsetY, blur, spread, color }` for `MultiEffect`, and a layered shadow
+  (`--sui-glass-shadow`) is a list of them, topmost first. An easing (`--sui-ease`,
+  `--sui-ease-spring`, CSS `cubic-bezier`) is the list Qt's spline takes:
+  `easing.type: Easing.BezierSpline; easing.bezierCurve: SuiTheme.ease`.
+- The registry's glass tokens (`glass`, `glassThick`, `glassSheen`, `glassEdge`, …) are
+  generated like every token, but no component uses them yet
+  (whether native surfaces use glass is an open decision).
 - Native-only tokens (not in the registry) live in the clearly marked NATIVE-ONLY
   section of `tools/gen_tokens.py` and are generated into `SuiTheme.qml`: focus ring,
   control metrics (with `accentForeground`) and layout defaults, type scale and text styles (`textStyles`,

@@ -2,12 +2,12 @@
   "schema": 1,
   "source": {
     "package": "@scshafe/ui",
-    "version": "0.4.1",
-    "file": "lib/tokens.js",
-    "fileSha256": "8e12d3f3037327f33210dfa835bcebc165d7573cdb9ed95e8f9950444b3c15fd",
-    "commit": "8a0c31402ef9f3c1aebf7141911ef564c9092b86"
+    "version": "0.10.0",
+    "file": "src/tokens.ts",
+    "fileSha256": "1d6e61feaa4d5a2dcb37d7fe278db48b280435c42440cac56ac21bc9f48cfb03",
+    "commit": "f4e791126ccc6c76598ef3c8fc26f81deb8cdd7a"
   },
-  "registryHash": "sha256:23d14d4e53cce6a6843b81b122879292375f2a0c390c716e73a387a7c5a67b47",
+  "registryHash": "sha256:f98002bcc61a0e4c2f977cd98aeba6f1cb9f1d00e88a8f16fee41c222f6d8cf8",
   "reducedMotionDuration": "0s",
   "tokens": [
     {
@@ -260,7 +260,7 @@
       "themed": true,
       "category": "surface",
       "role": "surface",
-      "description": "Popover, tooltip, dialog and toast background."
+      "description": "Opaque floating surface: what glass becomes under reduced transparency or increased contrast; pinned table cells."
     },
     {
       "name": "--sui-field",
@@ -389,22 +389,121 @@
       "description": "Colour of small, directional shadows (pinned columns, raised buttons)."
     },
     {
-      "name": "--sui-radius-sm",
-      "light": "6px",
-      "dark": "6px",
-      "themed": false,
-      "category": "radius",
-      "role": null,
-      "description": "Small corner radius (chips, inputs)."
+      "name": "--sui-glass",
+      "light": "rgba(255, 255, 255, 0.72)",
+      "dark": "rgba(24, 36, 56, 0.82)",
+      "themed": true,
+      "category": "surface",
+      "role": "surface",
+      "description": "Glass fill of controls and floating layers (buttons, tab strips, popovers, toasts)."
     },
     {
-      "name": "--sui-radius-md",
+      "name": "--sui-glass-thick",
+      "light": "rgba(255, 255, 255, 0.88)",
+      "dark": "rgba(17, 29, 47, 0.88)",
+      "themed": true,
+      "category": "surface",
+      "role": "surface",
+      "description": "Thicker glass for larger, longer-lived surfaces (sheets, rails, detail popovers)."
+    },
+    {
+      "name": "--sui-glass-sheen",
+      "light": "rgba(255, 255, 255, 0.55)",
+      "dark": "rgba(255, 255, 255, 0.07)",
+      "themed": true,
+      "category": "surface",
+      "role": "overlay",
+      "description": "Light caught across the top of a glass surface (the start of its sheen gradient)."
+    },
+    {
+      "name": "--sui-glass-edge",
+      "light": "rgba(31, 45, 66, 0.14)",
+      "dark": "rgba(183, 203, 231, 0.16)",
+      "themed": true,
+      "category": "border",
+      "role": "decorative",
+      "description": "Glass rim: the edge that separates glass from what is behind it."
+    },
+    {
+      "name": "--sui-glass-highlight",
+      "light": "rgba(255, 255, 255, 0.9)",
+      "dark": "rgba(255, 255, 255, 0.14)",
+      "themed": true,
+      "category": "border",
+      "role": "decorative",
+      "description": "Bright inner highlight along the top edge of glass."
+    },
+    {
+      "name": "--sui-glass-accent-text",
+      "light": "#083f78",
+      "dark": "#c4e2ff",
+      "themed": true,
+      "category": "color",
+      "role": "text",
+      "description": "Accent text on glass: the selected tab's label, Card's \"show full\"."
+    },
+    {
+      "name": "--sui-glass-danger-text",
+      "light": "#7d0a1d",
+      "dark": "#ffd6d6",
+      "themed": true,
+      "category": "color",
+      "role": "text",
+      "description": "Danger text on glass: the danger button, error toasts, destructive menu items."
+    },
+    {
+      "name": "--sui-glass-muted",
+      "light": "#3a4552",
+      "dark": "#cbd5e3",
+      "themed": true,
+      "category": "color",
+      "role": "text",
+      "description": "Secondary text on glass: unselected tabs, counts, menu shortcuts, rail titles, sheet descriptions."
+    },
+    {
+      "name": "--sui-glass-shadow",
+      "light": "0 8px 24px rgba(15, 23, 42, 0.1), 0 1px 3px rgba(15, 23, 42, 0.08)",
+      "dark": "0 10px 30px rgba(0, 0, 0, 0.36), 0 1px 3px rgba(0, 0, 0, 0.3)",
+      "themed": true,
+      "category": "shadow",
+      "role": "decorative",
+      "description": "Elevation of floating glass."
+    },
+    {
+      "name": "--sui-glass-blur",
+      "light": "24px",
+      "dark": "24px",
+      "themed": false,
+      "category": "material",
+      "role": null,
+      "description": "Backdrop blur of glass; 0px under reduced transparency."
+    },
+    {
+      "name": "--sui-glass-saturate",
+      "light": "180%",
+      "dark": "180%",
+      "themed": false,
+      "category": "material",
+      "role": null,
+      "description": "Backdrop saturation of glass, so colour from behind carries through; 100% under reduced transparency."
+    },
+    {
+      "name": "--sui-radius-sm",
       "light": "8px",
       "dark": "8px",
       "themed": false,
       "category": "radius",
       "role": null,
-      "description": "Medium corner radius."
+      "description": "Small corner radius (inputs, code)."
+    },
+    {
+      "name": "--sui-radius-md",
+      "light": "12px",
+      "dark": "12px",
+      "themed": false,
+      "category": "radius",
+      "role": null,
+      "description": "Medium corner radius (cards)."
     },
     {
       "name": "--sui-radius",
@@ -417,12 +516,30 @@
     },
     {
       "name": "--sui-radius-lg",
-      "light": "10px",
-      "dark": "10px",
+      "light": "16px",
+      "dark": "16px",
       "themed": false,
       "category": "radius",
       "role": null,
-      "description": "Large corner radius (cards, bubbles)."
+      "description": "Large corner radius (popovers, toasts, rails, bubbles)."
+    },
+    {
+      "name": "--sui-radius-xl",
+      "light": "20px",
+      "dark": "20px",
+      "themed": false,
+      "category": "radius",
+      "role": null,
+      "description": "Extra-large corner radius (dialogs, tab strips)."
+    },
+    {
+      "name": "--sui-radius-pill",
+      "light": "999px",
+      "dark": "999px",
+      "themed": false,
+      "category": "radius",
+      "role": null,
+      "description": "Capsule: buttons, tabs, badges and chips."
     },
     {
       "name": "--sui-mono",
@@ -450,6 +567,24 @@
       "category": "motion",
       "role": null,
       "description": "Duration of every transition; 0s under prefers-reduced-motion: reduce."
+    },
+    {
+      "name": "--sui-ease",
+      "light": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      "dark": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      "themed": false,
+      "category": "motion",
+      "role": null,
+      "description": "Easing of colour, opacity and border transitions."
+    },
+    {
+      "name": "--sui-ease-spring",
+      "light": "cubic-bezier(0.34, 1.36, 0.64, 1)",
+      "dark": "cubic-bezier(0.34, 1.36, 0.64, 1)",
+      "themed": false,
+      "category": "motion",
+      "role": null,
+      "description": "Easing with a slight overshoot, for scale and position (presses, layers appearing)."
     },
     {
       "name": "--sui-clamp-2xs",
