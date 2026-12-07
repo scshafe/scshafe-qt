@@ -5,8 +5,10 @@
 //   reveal a collapsed pane), then the field takes focus and selects its text.
 //   Text inputs keep their own `/`: the shortcut does not fire while one has
 //   focus.
-// - Escape clears a non-empty field (`cleared()`); on an empty field it
-//   propagates (so a dialog can close).
+// - Escape (or the clear button, or clear()) empties a non-empty field as an
+//   edit: `textEdited()` fires with the empty text, then `cleared()`, and a
+//   binding on `text` survives. On an empty field Escape propagates (so a dialog
+//   can close).
 // - The clear button is not in the Tab order (Escape does the same).
 // - `compact` (SuiTextField's): SuiTheme.controlHeightSm high, small icons.
 import QtQuick
@@ -29,7 +31,7 @@ SuiTextField {
     function clear() {
         if (text === "")
             return
-        text = ""
+        remove(0, length)  // an edit (undoable): emits textEdited() and keeps a binding on `text`
         cleared()
     }
 

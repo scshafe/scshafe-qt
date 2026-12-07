@@ -94,7 +94,8 @@ Item {
         SuiSelect { id: select; label: "Input"; model: ["Desk microphone", "Headset", "Line in"] }
         SuiSlider { id: gain; label: "Gain"; from: -24; to: 24; stepSize: 0.5; unit: "dB"; showValue: true }
         SuiProgressBar { id: progress; width: 300; label: "Exporting"; from: 0; to: 12; value: 3; cancellable: true }
-        SuiLevelMeter { id: meter; width: 300; label: "Input"; level: -30; pinnedLevel: -20; pinEditable: true }
+        SuiLevelMeter { id: meter; width: 300; label: "Input"; level: -30; pinnedLevel: -20; pinEditable: true
+                         onPinMoved: (level) => pinnedLevel = level }
     }
     SuiDialog {
         id: dialog

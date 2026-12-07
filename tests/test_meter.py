@@ -126,7 +126,8 @@ def test_fixed_pin_marks_the_level_and_takes_no_focus(engine, qtbot):
 
 
 def test_editable_pin_by_keyboard(engine, qtbot):
-    window, meter = meter_scene(engine, qtbot, 'level: -30; pinnedLevel: -40; pinnedLabel: "Gate threshold"; pinEditable: true')
+    window, meter = meter_scene(engine, qtbot, 'level: -30; pinnedLevel: -40; pinnedLabel: "Gate threshold"; pinEditable: true;'
+                                                  ' onPinMoved: (level) => pinnedLevel = level')
     moved = spy(meter, "pinMoved(double)")
     pin = find(window, "pin")
     QTest.keyClick(window, Qt.Key.Key_Tab)
@@ -146,7 +147,8 @@ def test_editable_pin_by_keyboard(engine, qtbot):
 
 
 def test_editable_pin_by_pointer(engine, qtbot):
-    window, meter = meter_scene(engine, qtbot, "level: -30; pinnedLevel: -40; pinEditable: true")
+    window, meter = meter_scene(engine, qtbot, "level: -30; pinnedLevel: -40; pinEditable: true;"
+                                                  " onPinMoved: (level) => pinnedLevel = level")
     moved = spy(meter, "pinMoved(double)")
     bar = find(window, "bar")
     target = bar.mapToScene(bar.boundingRect().topLeft()).toPoint() + QPoint(int(bar.width() * 0.75), 4)
@@ -185,7 +187,7 @@ def test_vertical_meter(engine, qtbot):
     window = window_scene(
         engine, qtbot,
         'SuiLevelMeter { objectName: "m"; x: 20; y: 20; height: 220; orientation: Qt.Vertical; label: "Input";'
-        ' level: -15; pinnedLevel: -30; pinEditable: true }',
+        ' level: -15; pinnedLevel: -30; pinEditable: true; onPinMoved: (level) => pinnedLevel = level }',
     )
     meter, bar, fill = find(window, "m"), find(window, "bar"), find(window, "levelFill")
     assert fill.height() == pytest.approx(0.75 * bar.height())

@@ -8,8 +8,11 @@
 //     }
 //
 // `tone`: "info" | "ok" | "warn" | "danger". `dismiss()` (and the close button
-// when `dismissible`) hides it and emits `dismissed()`; set `open: true` to
-// show it again. warn/danger are alerts for assistive technology.
+// when `dismissible`) emits `dismissed()`, then hides it; set `open: true` to
+// show it again. `open` is the app's to bind: a handler that writes false to its
+// source keeps the binding (`open: job.failed` with `onDismissed: job.acknowledge()`);
+// when `open` is still true after the signal, the banner sets it to false itself.
+// warn/danger are alerts for assistive technology.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
@@ -28,8 +31,9 @@ T.Control {
     function dismiss() {
         if (!open)
             return
-        open = false
-        dismissed()
+        dismissed()  // the app answers by clearing the source of a bound `open` ...
+        if (open)
+            open = false  // ... or, unanswered, the banner hides itself
     }
 
     readonly property string iconName: tone === "danger" ? "danger" : tone === "warn" ? "warning"
