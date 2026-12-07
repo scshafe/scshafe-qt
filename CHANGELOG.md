@@ -7,6 +7,24 @@ are never deleted, replaced or reused.
 
 ## Unreleased
 
+- **Tokens from scshafe-ui's Release asset** (#19; scshafe-ui#14):
+  `tools/gen_tokens.py --refresh --release v<x.y.z>` takes the `sui-tokens.json`
+  snapshot scshafe-ui attaches to each GitHub Release (schema 1, checked: package, registry
+  hash against its tokens, version against the tag). No Node and no scshafe-ui checkout.
+- **Drift guard**: `gen_tokens.py --check --release latest` compares the committed
+  snapshot with scshafe-ui's latest Release by registry hash (exit 1 behind, 2 cannot
+  check). CI's new `tokens` job runs it on every event; the weekly and hand-started runs
+  fail on drift, pushes and pull requests only report it.
+- **Tokens from `@scshafe/ui` 0.10.0** (was 0.4.1; the registry is that of 0.9.0, 77
+  tokens, `sha256:f98002bc…`), taken with `--refresh --release v0.10.0`. Visible: the
+  radii grow to the web's (`radiusSm` 6 → 8, `radiusMd` and `radius` 8 → 12, `radiusLg`
+  10 → 16), so buttons, fields, chips, banners, dialogs, sheets, toasts and popovers have
+  rounder corners; nothing else moves (the gallery screenshots differ only at corners).
+  New tokens: `radiusXl` (20), `radiusPill` (999), `ease` and `easeSpring` (easing curves
+  for `Easing.BezierSpline`), and eleven glass tokens (`glass` … `glassSaturate`),
+  generated but unused. The generator now reads percentages (as factors),
+  `cubic-bezier()` and layered shadows (a list) instead of leaving them as strings.
+
 ## 0.10.1 — 2026-12-07
 
 Fixes from the 2026-11 review (#19): an app's bindings survive the user, and edge cases in

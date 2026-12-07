@@ -67,6 +67,26 @@ jobs:
           uv build
           uv run --frozen python tools/check_dist.py --smoke
 
+  # The token drift guard (#19): the committed snapshot against the one scshafe-ui
+  # attaches to its latest Release (sui-tokens.json), by registry hash. No Node, no
+  # checkout of scshafe-ui, no token (public). The weekly and hand-started runs fail on
+  # drift or when the check cannot run; on pushes and pull requests it only reports, so a
+  # new scshafe-ui release does not block unrelated fixes (the refresh is its own change:
+  # `uv run python tools/gen_tokens.py --refresh --release v<x.y.z>`).
+  tokens:
+    name: tokens (scshafe-ui latest release)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      # tools/gen_tokens.py is stdlib-only and 3.12-compatible: the runner's python3 runs it.
+      - name: Snapshot matches scshafe-ui's latest release
+        continue-on-error: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+        run: python3 tools/gen_tokens.py --check --release latest
+
   # The oldest and newest supported Python on macOS (3.13 runs on Linux).
   macos:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
