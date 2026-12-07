@@ -1,16 +1,28 @@
 #!/usr/bin/env python3
 """Generate the Scshafe.Ui theme singleton (SuiTheme.qml) from @scshafe/ui's token registry.
 
-Pipeline (stdlib only; Node is needed only for --refresh):
+Pipeline (stdlib only; Node is needed only for --refresh from a checkout):
 
+    scshafe-ui's GitHub Release asset sui-tokens.json (the same schema 1 snapshot)
+        -- --refresh --release vX.Y.Z -->  tokens/sui-tokens.json   (committed snapshot)
     @scshafe/ui ./tokens export (lib/tokens.js) or src/tokens.ts
-        -- node, --refresh -->  tokens/sui-tokens.json   (committed snapshot)
-        -- this script     -->  src/scshafe_qt/qml/Scshafe/Ui/SuiTheme.qml  (committed)
+        -- node, --refresh --------------> tokens/sui-tokens.json
+    tokens/sui-tokens.json
+        -- this script -------------------> src/scshafe_qt/qml/Scshafe/Ui/SuiTheme.qml  (committed)
 
 Usage:
-    python tools/gen_tokens.py                 # regenerate SuiTheme.qml from the snapshot
-    python tools/gen_tokens.py --refresh       # re-read the registry, rewrite snapshot + QML
-    python tools/gen_tokens.py --check         # fail if the QML or the snapshot is stale
+    python tools/gen_tokens.py                             # regenerate SuiTheme.qml from the snapshot
+    python tools/gen_tokens.py --refresh --release v0.9.0  # take a scshafe-ui release's snapshot
+    python tools/gen_tokens.py --refresh                   # re-read a checkout's registry (Node)
+    python tools/gen_tokens.py --check                     # fail if the QML or the snapshot is stale
+    python tools/gen_tokens.py --check --release latest    # ... or behind scshafe-ui's latest release
+
+--release TAG (a tag such as v0.9.0, or "latest") downloads the snapshot scshafe-ui
+attaches to that GitHub Release (public: no token, no Node, no checkout) and checks it
+(schema 1, @scshafe/ui, its registryHash against its tokens, its version against the
+tag). With --check it compares the committed snapshot with it by registryHash: the
+drift guard CI runs. Exit codes: 0 ok, 1 stale or behind, 2 could not check (no asset,
+no network, a malformed asset).
 
 The registry is located with --from DIR, else $SCSHAFE_UI_DIR, else a sibling
 checkout ../scshafe-ui. DIR is either a source checkout of scshafe-ui or an
@@ -55,6 +67,10 @@ process.stdout.write(JSON.stringify({
 """
 
 TOKEN_KEYS = ("name", "light", "dark", "themed", "category", "role", "description")
+
+# scshafe-ui attaches its snapshot (schema 1) to each GitHub Release (scshafe-ui#14).
+RELEASE_REPO = "scshafe/scshafe-ui"
+RELEASE_ASSET = "sui-tokens.json"
 
 
 class GenError(Exception):
@@ -148,6 +164,67 @@ def load_snapshot() -> dict:
 
 def dump_snapshot(snap: dict) -> str:
     return json.dumps(snap, indent=2, ensure_ascii=False) + "\n"
+
+
+# --------------------------------------------------------------------------
+# A scshafe-ui release's snapshot (no Node, no checkout)
+# --------------------------------------------------------------------------
+
+
+def release_url(tag: str) -> str:
+    if tag == "latest":
+        return f"https://github.com/{RELEASE_REPO}/releases/latest/download/{RELEASE_ASSET}"
+    return f"https://github.com/{RELEASE_REPO}/releases/download/{tag}/{RELEASE_ASSET}"
+
+
+def fetch_release_asset(tag: str) -> bytes:
+    """The asset's bytes. The repository is public: no credentials are sent."""
+    import urllib.error
+    import urllib.request
+
+    url = release_url(tag)
+    request = urllib.request.Request(url, headers={"User-Agent": "scshafe-qt-gen-tokens"})
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return response.read()
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            raise GenError(f"{RELEASE_REPO} release {tag} has no {RELEASE_ASSET} ({url})") from exc
+        raise GenError(f"downloading {url}: HTTP {exc.code}") from exc
+    except (urllib.error.URLError, OSError) as exc:
+        raise GenError(f"downloading {url}: {exc}") from exc
+
+
+def validate_snapshot(snap: object, where: str) -> dict:
+    """A schema 1 snapshot of @scshafe/ui whose registryHash matches its tokens."""
+    if not isinstance(snap, dict) or snap.get("schema") != SNAPSHOT_SCHEMA:
+        found = snap.get("schema") if isinstance(snap, dict) else type(snap).__name__
+        raise GenError(f"{where}: not a schema {SNAPSHOT_SCHEMA} snapshot (schema {found!r})")
+    source = snap.get("source")
+    if not isinstance(source, dict) or source.get("package") != PACKAGE_NAME or not source.get("version"):
+        raise GenError(f"{where}: source is not a {PACKAGE_NAME} version")
+    tokens = snap.get("tokens")
+    if not isinstance(tokens, list) or not tokens:
+        raise GenError(f"{where}: no tokens")
+    for tok in tokens:
+        missing = [k for k in TOKEN_KEYS if not isinstance(tok, dict) or k not in tok]
+        if missing:
+            raise GenError(f"{where}: token {tok.get('name') if isinstance(tok, dict) else tok!r} lacks {missing}")
+    if "reducedMotionDuration" not in snap or registry_hash(snap) != snap.get("registryHash"):
+        raise GenError(f"{where}: registryHash does not match its tokens")
+    return snap
+
+
+def read_release(tag: str) -> dict:
+    where = f"{RELEASE_REPO} {tag} {RELEASE_ASSET}"
+    try:
+        snap = json.loads(fetch_release_asset(tag))
+    except ValueError as exc:
+        raise GenError(f"{where}: not JSON") from exc
+    validate_snapshot(snap, where)
+    if tag != "latest" and snap["source"]["version"] != tag.removeprefix("v"):
+        raise GenError(f"{where}: records version {snap['source']['version']}, not {tag}")
+    return snap
 
 
 # --------------------------------------------------------------------------
@@ -717,6 +794,24 @@ def check_qmldir() -> list[str]:
     return []
 
 
+def check_against_checkout(snap: dict, explicit: str | None, require: bool) -> list[str]:
+    src = find_source(explicit)
+    if src is None:
+        msg = "registry source not found (no --from, $SCSHAFE_UI_DIR or ../scshafe-ui)"
+        if require:
+            return [msg]
+        print(f"note: {msg}; snapshot-vs-registry comparison skipped")
+        return []
+    live = read_registry(src)
+    if live["registryHash"] != snap["registryHash"] or live["source"]["version"] != snap["source"]["version"]:
+        return [
+            f"snapshot is stale: {src} is {live['source']['version']} {live['registryHash']}, "
+            f"snapshot has {snap['source']['version']} {snap['registryHash']}: run --refresh"
+        ]
+    print(f"registry {src} matches the snapshot ({live['source']['version']}, {live['registryHash']})")
+    return []
+
+
 # --------------------------------------------------------------------------
 # CLI
 # --------------------------------------------------------------------------
@@ -729,9 +824,24 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--refresh", action="store_true", help="re-read the registry into the snapshot")
     ap.add_argument("--from", dest="source", metavar="DIR", help="scshafe-ui checkout or installed package")
     ap.add_argument("--require-source", action="store_true", help="with --check: fail if no registry is found")
+    ap.add_argument("--release", metavar="TAG",
+                    help=f"a {RELEASE_REPO} release tag (v0.9.0) or 'latest': --refresh takes its {RELEASE_ASSET}, "
+                         "--check compares the snapshot with it by registryHash")
     args = ap.parse_args(argv)
+    if args.release and args.source:
+        ap.error("--release and --from are two sources: pass one")
 
     try:
+        if args.refresh and args.release:
+            snap = read_release(args.release)
+            SNAPSHOT.parent.mkdir(parents=True, exist_ok=True)
+            SNAPSHOT.write_text(dump_snapshot(snap))
+            THEME_QML.write_text(render_qml(snap))
+            print(f"refreshed from {RELEASE_REPO} {args.release} ({snap['source']['version']}, "
+                  f"{len(snap['tokens'])} tokens, {snap['registryHash']})")
+            for problem in check_qmldir():
+                print(f"warning: {problem}", file=sys.stderr)
+            return 0
         if args.refresh:
             src = find_source(args.source)
             if src is None:
@@ -755,22 +865,20 @@ def main(argv: list[str] | None = None) -> int:
         problems = check_qmldir()
         if not THEME_QML.is_file() or THEME_QML.read_text() != expected:
             problems.append(f"{_rel(THEME_QML)} is stale: run `uv run python tools/gen_tokens.py`")
-        src = find_source(args.source)
-        if src is None:
-            msg = "registry source not found (no --from, $SCSHAFE_UI_DIR or ../scshafe-ui)"
-            if args.require_source:
-                problems.append(msg)
-            else:
-                print(f"note: {msg}; snapshot-vs-registry comparison skipped")
-        else:
-            live = read_registry(src)
-            if live["registryHash"] != snap["registryHash"] or live["source"]["version"] != snap["source"]["version"]:
+        if args.release:  # the drift guard: the release's snapshot, by registryHash
+            rel = read_release(args.release)
+            ours, theirs = snap["source"]["version"], rel["source"]["version"]
+            if rel["registryHash"] != snap["registryHash"]:
                 problems.append(
-                    f"snapshot is stale: {src} is {live['source']['version']} {live['registryHash']}, "
-                    f"snapshot has {snap['source']['version']} {snap['registryHash']}: run --refresh"
+                    f"snapshot is behind {RELEASE_REPO} {args.release}: it has {theirs} {rel['registryHash']}, "
+                    f"the snapshot {ours} {snap['registryHash']}: run "
+                    f"`uv run python tools/gen_tokens.py --refresh --release v{theirs}`"
                 )
             else:
-                print(f"registry {src} matches the snapshot ({live['source']['version']}, {live['registryHash']})")
+                same = "" if theirs == ours else f" (the snapshot records {ours}; the registry is unchanged)"
+                print(f"release {RELEASE_REPO} {theirs} matches the snapshot ({rel['registryHash']}){same}")
+        else:  # without --release: a local checkout's registry, when one is found
+            problems += check_against_checkout(snap, args.source, args.require_source)
         if problems:
             for p in problems:
                 print(f"error: {p}", file=sys.stderr)

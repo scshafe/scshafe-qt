@@ -11,8 +11,10 @@ A managed library (Python variant of the SCSHAFE library standard,
   (versionless imports), components `Sui<Name>.qml`, the theme singleton
   `SuiTheme`. Every QML file in the module is listed in its `qmldir`.
 - `SuiTheme.qml` is generated: never edit it by hand. Registry tokens come from
-  `@scshafe/ui` through `tools/gen_tokens.py --refresh` (snapshot
-  `tokens/sui-tokens.json`); native-only values (focus ring, type scale,
+  `@scshafe/ui` through `tools/gen_tokens.py --refresh --release v<x.y.z>` (the
+  `sui-tokens.json` scshafe-ui attaches to its Release; snapshot
+  `tokens/sui-tokens.json`); CI's `tokens` job compares the snapshot with scshafe-ui's
+  latest Release by registry hash. Native-only values (focus ring, type scale,
   helpers) live in the generator's template. `gen_tokens.py --check` and
   `tests/test_tokens.py` must pass; change the snapshot and the QML in one commit.
 - Components carry no colour or duration literals (`tests/test_rules.py`

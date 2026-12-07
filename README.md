@@ -623,8 +623,11 @@ on PySide6 6.8.3 except for the dialog's accessible name (below). Worth knowing:
 ## Token pipeline
 
 ```
-@scshafe/ui  ./tokens export (lib/tokens.js), cross-checked with src/tokens.ts
-   │  tools/gen_tokens.py --refresh   (node reads the registry)
+scshafe-ui GitHub Release asset sui-tokens.json     the registry's snapshot (schema 1), attached
+   │  tools/gen_tokens.py --refresh --release vX.Y.Z  to each release; no Node, no checkout
+   │
+   │  (or, from a checkout: @scshafe/ui src/tokens.ts / ./tokens export,
+   │   tools/gen_tokens.py --refresh [--from DIR], node reads the registry)
    ▼
 tokens/sui-tokens.json                committed snapshot: version, file sha256,
    │                                   source commit, registry hash, tokens
@@ -633,18 +636,26 @@ tokens/sui-tokens.json                committed snapshot: version, file sha256,
 src/scshafe_qt/qml/Scshafe/Ui/SuiTheme.qml   committed, header records the source
 ```
 
-- `uv run python tools/gen_tokens.py --refresh [--from DIR]` re-reads the registry
-  (DIR: a scshafe-ui checkout or an installed `node_modules/@scshafe/ui`; default
-  `$SCSHAFE_UI_DIR`, then a sibling `../scshafe-ui`) and rewrites both files. Needs Node.
+- `uv run python tools/gen_tokens.py --refresh --release v0.9.0` takes the snapshot
+  scshafe-ui attached to that Release (`latest` for the newest), checks it (schema 1,
+  `@scshafe/ui`, its registry hash against its tokens, its version against the tag) and
+  rewrites both files. This is the normal way to take a new registry.
+- `uv run python tools/gen_tokens.py --refresh [--from DIR]` re-reads the registry from a
+  checkout instead (DIR: a scshafe-ui checkout or an installed `node_modules/@scshafe/ui`;
+  default `$SCSHAFE_UI_DIR`, then a sibling `../scshafe-ui`). Needs Node.
 - `uv run python tools/gen_tokens.py` regenerates `SuiTheme.qml` from the snapshot.
 - `uv run python tools/gen_tokens.py --check` fails if `SuiTheme.qml` or the qmldir
-  `singleton` entry is stale, and, when the registry is reachable, if the snapshot is.
-  CI has no scshafe-ui checkout, so there it checks QML against the snapshot and
-  says it skipped the registry comparison (`--require-source` makes that a failure).
+  `singleton` entry is stale, and, when a checkout's registry is reachable, if the
+  snapshot is (`--require-source` makes a missing checkout a failure).
+- **Drift guard:** `--check --release latest` compares the snapshot with scshafe-ui's
+  latest Release by registry hash (exit 1 when behind, 2 when it cannot check). CI's
+  `tokens` job runs it on every event: the weekly and hand-started runs fail on drift,
+  pushes and pull requests only report it.
 - `tests/test_tokens.py` checks every token in both themes against the snapshot
   (and the live registry when reachable).
 
-Change a token in scshafe-ui, release it, then `--refresh` here in one commit.
+Change a token in scshafe-ui, release it, then `--refresh --release v<x.y.z>` here in one
+commit (a visible change: a minor release, with the gallery screenshots reviewed).
 
 ## Development
 

@@ -7,6 +7,15 @@ are never deleted, replaced or reused.
 
 ## Unreleased
 
+- **Tokens from scshafe-ui's Release asset** (#19; scshafe-ui#14):
+  `tools/gen_tokens.py --refresh --release v<x.y.z>` takes the `sui-tokens.json`
+  snapshot scshafe-ui attaches to each GitHub Release (schema 1, checked: package, registry
+  hash against its tokens, version against the tag). No Node and no scshafe-ui checkout.
+- **Drift guard**: `gen_tokens.py --check --release latest` compares the committed
+  snapshot with scshafe-ui's latest Release by registry hash (exit 1 behind, 2 cannot
+  check). CI's new `tokens` job runs it on every event; the weekly and hand-started runs
+  fail on drift, pushes and pull requests only report it.
+
 ## 0.10.1 — 2026-12-07
 
 Fixes from the 2026-11 review (#19): an app's bindings survive the user, and edge cases in

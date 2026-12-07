@@ -358,3 +358,88 @@ def test_accent_foreground_contrast(theme, theme_name):
     for fill in ("--sui-accent", "--sui-accent-hover"):
         ratio = contrast(page, resolve(fill, theme_name))
         assert ratio >= TEXT_MIN, f"{theme_name}: accentForeground on {fill} = {ratio:.2f}:1"
+
+
+# ---------------------------------------------------------------------------
+# A scshafe-ui release's snapshot (--release): the refresh and the drift guard
+# ---------------------------------------------------------------------------
+
+
+def _asset(version: str = "0.4.1", change: bool = False, **override) -> bytes:
+    """A release asset: our snapshot, as scshafe-ui would attach it (optionally one token changed)."""
+    snap = json.loads(gen_tokens.SNAPSHOT.read_text())
+    snap["source"] = dict(snap["source"], version=version)
+    if change:
+        snap["tokens"] = [dict(t, light="#123456") if t["name"] == "--sui-text" else t for t in snap["tokens"]]
+        snap["registryHash"] = gen_tokens.registry_hash(snap)
+    snap.update(override)
+    return json.dumps(snap).encode()
+
+
+def _serve(monkeypatch, body: bytes | None):
+    asked = []
+
+    def fetch(tag):
+        asked.append(tag)
+        if body is None:
+            raise gen_tokens.GenError(f"scshafe/scshafe-ui release {tag} has no sui-tokens.json")
+        return body
+
+    monkeypatch.setattr(gen_tokens, "fetch_release_asset", fetch)
+    return asked
+
+
+def test_release_urls():
+    assert gen_tokens.release_url("v0.9.0") == \
+        "https://github.com/scshafe/scshafe-ui/releases/download/v0.9.0/sui-tokens.json"
+    assert gen_tokens.release_url("latest") == \
+        "https://github.com/scshafe/scshafe-ui/releases/latest/download/sui-tokens.json"
+
+
+def test_drift_guard_passes_on_the_same_registry(monkeypatch, capsys):
+    asked = _serve(monkeypatch, _asset(version="0.9.1"))  # a newer release, the same tokens
+    assert gen_tokens.main(["--check", "--release", "latest"]) == 0
+    assert asked == ["latest"]
+    out = capsys.readouterr().out
+    assert "0.9.1 matches the snapshot" in out and "the registry is unchanged" in out
+
+
+def test_drift_guard_fails_when_the_release_changed_a_token(monkeypatch, capsys):
+    _serve(monkeypatch, _asset(version="0.9.0", change=True))
+    assert gen_tokens.main(["--check", "--release", "latest"]) == 1
+    err = capsys.readouterr().err
+    assert "snapshot is behind scshafe/scshafe-ui latest" in err and "--refresh --release v0.9.0" in err
+
+
+@pytest.mark.parametrize(("body", "message"), [
+    (None, "has no sui-tokens.json"),
+    (b"<html>", "not JSON"),
+    (_asset(schema=2), "not a schema 1 snapshot"),
+    (_asset(registryHash="sha256:0"), "registryHash does not match"),
+    (_asset(source={"package": "@other/ui", "version": "1.0.0"}), "is not a @scshafe/ui version"),
+    (_asset(version="0.8.0"), "records version 0.8.0, not v0.9.0"),
+])
+def test_drift_guard_cannot_check_a_bad_asset(monkeypatch, capsys, body, message):
+    _serve(monkeypatch, body)
+    assert gen_tokens.main(["--check", "--release", "v0.9.0"]) == 2
+    assert message in capsys.readouterr().err
+
+
+def test_refresh_from_a_release(monkeypatch, tmp_path, capsys):
+    _serve(monkeypatch, _asset(version="0.9.0", change=True))
+    monkeypatch.setattr(gen_tokens, "SNAPSHOT", tmp_path / "sui-tokens.json")
+    monkeypatch.setattr(gen_tokens, "THEME_QML", tmp_path / "SuiTheme.qml")
+    assert gen_tokens.main(["--refresh", "--release", "v0.9.0"]) == 0
+    snap = gen_tokens.load_snapshot()
+    assert snap["source"]["version"] == "0.9.0"
+    assert (tmp_path / "SuiTheme.qml").read_text() == gen_tokens.render_qml(snap)
+    assert 'readonly property color text: dark ? "#eff6ff" : "#123456"' in (tmp_path / "SuiTheme.qml").read_text()
+    assert "refreshed from scshafe/scshafe-ui v0.9.0 (0.9.0" in capsys.readouterr().out
+    _serve(monkeypatch, _asset(version="0.9.0", change=True))
+    assert gen_tokens.main(["--check", "--release", "v0.9.0"]) == 0  # and the guard is quiet
+
+
+def test_release_and_from_are_one_source(capsys):
+    with pytest.raises(SystemExit) as exit_info:
+        gen_tokens.main(["--refresh", "--release", "v0.9.0", "--from", "../scshafe-ui"])
+    assert exit_info.value.code == 2
