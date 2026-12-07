@@ -13,7 +13,7 @@ type and motion.
 - Python **3.12, 3.13 and 3.14** (`requires-python >=3.12`, from 0.2.0; 0.1.x needed
   3.14). CI tests all three. The PySide6 6.11 wheels are abi3 for CPython 3.10+ and
   declare `requires-python <3.15`, so a newer Python waits for a PySide6 that supports it.
-- Status: **0.10.0**: `SuiTheme` (tokens), the v0.1 component set, `SuiText`
+- Status: **0.10.1**: `SuiTheme` (tokens), the v0.1 component set, `SuiText`
   (typography), the form controls, `SuiProgressBar`, `SuiLevelMeter`, `SuiTable`,
   `SuiChart`, `SuiHistogram`, `SuiWaveform`, `SuiInfoTip`, `SuiListHeader` and the
   hideable sidebar below.
@@ -37,7 +37,9 @@ controls; 0.5.0: `SuiProgressBar`; 0.6.0: `SuiLevelMeter`;
 0.7.0: `SuiTable`; 0.8.0: `SuiChart`, `SuiHistogram`; 0.9.0: `SuiWaveform`; 0.10.0:
 `SuiInfoTip`, `SuiListHeader`, the hideable sidebar); an app
 pinned below the new minor (`scshafe-qt>=0.2,<0.3`) stays where it is until it widens
-the range. 0.2.0 changed only the supported Python range.
+the range. 0.2.0 changed only the supported Python range. Patch releases fix bugs: 0.10.1
+keeps an app's bindings when the user acts (see State and bindings; an editable level-meter
+pin must now be written back from `onPinMoved`) and fixes edge cases in the data components.
 
 Every release is also a GitHub Release of `scshafe/scshafe-qt` with the same wheel and
 sdist, their sha256 in the notes and a `SHA256SUMS` file. `publish.yml` uploads the
@@ -46,12 +48,12 @@ PEP 740 attestations from trusted publishing. As a fallback, install straight fr
 Release; the repository is public, so the download URLs need no token:
 
 ```sh
-pip install https://github.com/scshafe/scshafe-qt/releases/download/v0.8.0/scshafe_qt-0.8.0-py3-none-any.whl
+pip install https://github.com/scshafe/scshafe-qt/releases/download/v0.10.1/scshafe_qt-0.10.1-py3-none-any.whl
 # or, in a uv project, a pinned URL source (uv.lock records its sha256):
-uv add "scshafe-qt @ https://github.com/scshafe/scshafe-qt/releases/download/v0.8.0/scshafe_qt-0.8.0-py3-none-any.whl"
+uv add "scshafe-qt @ https://github.com/scshafe/scshafe-qt/releases/download/v0.10.1/scshafe_qt-0.10.1-py3-none-any.whl"
 ```
 
-To check the files yourself: `gh release download v0.8.0 -R scshafe/scshafe-qt -p '*.whl' -p SHA256SUMS`,
+To check the files yourself: `gh release download v0.10.1 -R scshafe/scshafe-qt -p '*.whl' -p SHA256SUMS`,
 then `sha256sum -c --ignore-missing SHA256SUMS`.
 
 The library accepts the Qt minor it is tested on (`PySide6-Essentials>=6.11.2,<6.12`);

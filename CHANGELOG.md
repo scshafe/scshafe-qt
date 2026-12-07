@@ -7,6 +7,15 @@ are never deleted, replaced or reused.
 
 ## Unreleased
 
+## 0.10.1 — 2026-12-07
+
+Fixes from the 2026-11 review (#19): an app's bindings survive the user, and edge cases in
+the data components. No new components; one behaviour change: **an editable
+`SuiLevelMeter` pin must be written back from `onPinMoved`** (the README always said to;
+`onPinMoved: (level) => pinnedLevel = level` restores 0.10.0's behaviour). New API:
+`SuiAppShell.sidebarOpenRequested(open)` / `inspectorOpenRequested(open)` and
+`SuiHistogram.outsideCount`.
+
 State and bindings: an app's binding survives the user (README, "State and bindings";
 decided on the 2026-11 review, #19). Every change is covered in `tests/test_state.py`.
 
